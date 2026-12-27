@@ -1,7 +1,9 @@
 {
-	"timestamp": 1798391735,
+	"timestamp": 1798394816,
 	"region_id": "sandbox_01",
 	"graphics_preset": "high",
+	"camera_mode": "third_person",
+	"photo_mode": false,
 	"feel": {
 		"hitstop_ms": 55.0,
 		"knockback": 18.0,
@@ -77,5 +79,7 @@
 	],
 	"trigger_count": 1,
 	"recent_events": [],
-	"last_bridge_dispatched": 0
+	"last_bridge_dispatched": 0,
+	"ws_enabled": false,
+	"ws_port": 8765
 }

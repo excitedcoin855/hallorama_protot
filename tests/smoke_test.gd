@@ -128,6 +128,28 @@ func _ready() -> void:
 	_assert(dispatched == 2, "LLMBridge dispatches JSON batch commands")
 	var state_out: Variant = Persistence.read_json_safe("res://bridge/state_out.json", {})
 	_assert(state_out is Dictionary and str((state_out as Dictionary).get("graphics_preset", "")) == "ps2", "LLMBridge writes updated state_out.json")
+
+	# 7. Phase 2: teleport, camera mode, photo mode, undo, and WS server lifecycle
+	var ok_tp: bool = CommandBus.execute({"action": "teleport_entity", "id": "smoke_guard", "pos": [9.0, 0.0, -3.0]})
+	var tp_pos: Array = StateRegistry.get_entity("smoke_guard").get("pos", [])
+	_assert(ok_tp and tp_pos.size() == 3 and is_equal_approx(float(tp_pos[0]), 9.0), "CommandBus teleport_entity updates position")
+	CommandBus.execute({"action": "undo"})
+	var tp_undo: Array = StateRegistry.get_entity("smoke_guard").get("pos", [])
+	_assert(tp_undo.size() == 3 and is_equal_approx(float(tp_undo[0]), 1.0), "CommandBus undo restores teleport position")
+
+	var ok_cam: bool = CommandBus.execute({"action": "set_camera_mode", "mode": "first_person"})
+	_assert(ok_cam and StateRegistry.camera_mode == "first_person", "CommandBus set_camera_mode switches to first_person")
+	CommandBus.execute({"action": "set_camera_mode", "mode": "third_person"})
+
+	var ok_photo: bool = CommandBus.execute({"action": "set_photo_mode", "enabled": true})
+	_assert(ok_photo and StateRegistry.photo_mode, "CommandBus set_photo_mode enables photo mode")
+	CommandBus.execute({"action": "set_photo_mode", "enabled": false})
+
+	var ws_ok: bool = bridge.start_ws_server(18765)
+	_assert(ws_ok and bridge.ws_enabled, "LLMBridge WebSocket server starts on 127.0.0.1:18765")
+	bridge.stop_ws_server()
+	_assert(not bridge.ws_enabled, "LLMBridge WebSocket server stops cleanly")
+
 	bridge.queue_free()
 
 	# Restore clean files

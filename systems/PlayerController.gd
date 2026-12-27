@@ -1,7 +1,7 @@
 class_name PlayerController
 extends CharacterBody3D
 
-enum PlayerState { IDLE, MOVE, AIR, FLUID, ATTACK }
+enum PlayerState { IDLE, MOVE, AIR, FLUID, ATTACK, PARRY }
 
 var state: PlayerState = PlayerState.IDLE
 var move_speed: float = 8.5
@@ -12,9 +12,11 @@ var in_fluid: bool = false
 var frozen: bool = false
 var attack_cooldown: float = 0.0
 var attack_range: float = 3.2
+var parry_window: float = 0.0
 
 var _camera_rig: CameraRig = null
 var _mesh_instance: MeshInstance3D = null
+var _visor_instance: MeshInstance3D = null
 var _swing_visual_timer: float = 0.0
 
 func setup(camera_rig: CameraRig) -> void:
@@ -44,19 +46,32 @@ func setup(camera_rig: CameraRig) -> void:
 	add_child(_mesh_instance)
 
 	# Forward visor marker so facing direction is clear in viewport
-	var visor: MeshInstance3D = MeshInstance3D.new()
+	_visor_instance = MeshInstance3D.new()
 	var vbox: BoxMesh = BoxMesh.new()
 	vbox.size = Vector3(0.45, 0.16, 0.22)
-	visor.mesh = vbox
-	visor.position = Vector3(0.0, 1.45, -0.34)
+	_visor_instance.mesh = vbox
+	_visor_instance.position = Vector3(0.0, 1.45, -0.34)
 	var vmat: StandardMaterial3D = StandardMaterial3D.new()
 	vmat.albedo_color = Color(0.95, 0.98, 1.0, 1.0)
-	visor.material_override = vmat
-	add_child(visor)
+	_visor_instance.material_override = vmat
+	add_child(_visor_instance)
 
 	global_position = Vector3(0.0, 0.1, 6.0)
 	CommandBus.feel_updated.connect(_on_feel_updated)
+	CommandBus.camera_mode_changed.connect(_on_camera_mode_changed)
+	CommandBus.photo_mode_changed.connect(_on_photo_mode_changed)
+	_on_camera_mode_changed(StateRegistry.camera_mode)
 	_on_feel_updated(StateRegistry.feel)
+
+func _on_camera_mode_changed(mode: String) -> void:
+	var show_body: bool = (mode != "first_person")
+	if _mesh_instance != null:
+		_mesh_instance.visible = show_body
+	if _visor_instance != null:
+		_visor_instance.visible = show_body
+
+func _on_photo_mode_changed(enabled: bool) -> void:
+	set_frozen(enabled)
 
 func _on_feel_updated(params: Dictionary) -> void:
 	turn_inertia = clampf(float(params.get("turn_inertia", turn_inertia)), 1.0, 20.0)
@@ -70,10 +85,14 @@ func set_frozen(active: bool) -> void:
 func _physics_process(delta: float) -> void:
 	if attack_cooldown > 0.0:
 		attack_cooldown = maxf(0.0, attack_cooldown - delta)
+	if parry_window > 0.0:
+		parry_window = maxf(0.0, parry_window - delta)
 	if _swing_visual_timer > 0.0:
 		_swing_visual_timer = maxf(0.0, _swing_visual_timer - delta)
 		if _mesh_instance != null:
 			_mesh_instance.scale = Vector3(1.12, 0.92, 1.12)
+	elif parry_window > 0.0 and _mesh_instance != null:
+		_mesh_instance.scale = Vector3(0.95, 1.05, 0.95)
 	elif _mesh_instance != null:
 		_mesh_instance.scale = Vector3.ONE
 
@@ -112,6 +131,10 @@ func _physics_process(delta: float) -> void:
 	if Input.is_action_just_pressed("jump") and (is_on_floor() or in_fluid):
 		velocity.y = jump_velocity * (0.75 if in_fluid else 1.0)
 
+	if Input.is_action_just_pressed("parry") and not _is_ui_blocking():
+		parry_window = 0.35
+		state = PlayerState.PARRY
+
 	if Input.is_action_just_pressed("attack") and attack_cooldown <= 0.0 and not _is_ui_blocking():
 		perform_attack()
 
@@ -148,6 +171,7 @@ func perform_attack() -> void:
 			"impact_force": 6.5,
 			"vector": StateRegistry.vec3_to_arr(fwd),
 			"pos": StateRegistry.vec3_to_arr(hit_pos),
+			"parried": parry_window > 0.0,
 		})
 
 func _read_move_input() -> Vector2:
@@ -174,6 +198,8 @@ func _is_ui_blocking() -> bool:
 func _update_state(wish_dir: Vector3) -> void:
 	if _swing_visual_timer > 0.0:
 		state = PlayerState.ATTACK
+	elif parry_window > 0.0:
+		state = PlayerState.PARRY
 	elif in_fluid:
 		state = PlayerState.FLUID
 	elif not is_on_floor():
@@ -195,6 +221,8 @@ func get_state_name() -> String:
 			return "FLUID"
 		PlayerState.ATTACK:
 			return "ATTACK"
+		PlayerState.PARRY:
+			return "PARRY"
 	return "IDLE"
 
 func _report_telemetry() -> void:

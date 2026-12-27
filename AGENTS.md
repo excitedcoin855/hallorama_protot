@@ -51,11 +51,15 @@ Register in `project.godot` under `[autoload]`:
 - `signal snapshot_saved(path: String)`
 - `signal snapshot_loaded(path: String)`
 - `signal undo_requested()`
+- `signal entity_teleported(entity_id: String, pos: Array)`
+- `signal camera_mode_changed(mode: String)` # `"third_person" | "first_person"`
+- `signal photo_mode_changed(enabled: bool)`
+- `signal bridge_ws_toggled(enabled: bool, port: int)`
 
 ### `CommandBus.execute(cmd: Dictionary) -> bool` Valid Verbs
-`spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `add_trigger`, `toggle_trigger`, `remove_trigger`, `add_story_node`, `link_story_nodes`, `play_cutscene`, `save_snapshot`, `load_snapshot`, `undo`.
+`spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `add_trigger`, `toggle_trigger`, `remove_trigger`, `add_story_node`, `link_story_nodes`, `play_cutscene`, `save_snapshot`, `load_snapshot`, `teleport_entity`, `set_camera_mode`, `set_photo_mode`, `set_bridge_ws`, `undo`.
 - Deduplicate non-empty `cmd_id` values via a bounded ring buffer (`MAX_SEEN_IDS = 512`).
-- Record every executed command in a bounded history log (`MAX_HISTORY = 256`) and maintain undo entries for `spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, and `set_graphics`.
+- Record every executed command in a bounded history log (`MAX_HISTORY = 256`) and maintain undo entries for `spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `teleport_entity`, `set_camera_mode`, and `set_photo_mode`.
 - Log unknown verbs via `push_warning()` and return `false` without crashing.
 
 ### `EventBus.gd` Signal
@@ -68,14 +72,16 @@ Valid `event_name` values: `"on_enter"`, `"on_hit"`, `"on_kill"`, `"on_anim_fram
 3. Hydrate `state/graphics.json` and `state/feel.json`; emit baseline presets.
 4. Hydrate `state/region.json`; spawn buildings, bases, fluid zones, and NPCs into `StateRegistry`.
 5. Hydrate `state/triggers.json` and `state/story_graph.json`; arm `TriggerEvaluator`.
-6. Start `LLMBridge` polling `bridge/command_in.json` and write initial `bridge/state_out.json`.
+6. Start `LLMBridge` polling `bridge/command_in.json` and write initial `bridge/state_out.json` (optional WebSocket server on `127.0.0.1:8765`).
 
 ## 6. Hotkey Map
 - `F1`: Dev Menu (Spawner, Hostility, Movement Mode, Waypoints, Snapshots)
 - `F2`: Feel & Trigger Menu (Physics Sliders + Trigger Dropdown Table)
 - `F3`: Story Graph & Cinema Menu (`GraphEdit` + Validator + Cutscene Runner + Ghost Paths)
-- `F4`: Graphics Menu (`PS2` / `High` / `Wireframe` + Shader Sliders)
+- `F4`: Graphics & Camera Menu (`PS2` / `High` / `Wireframe` + Shader Sliders + 1P/3P + Photo Mode)
 - `F5` / `F9`: Instant Region Snapshot Save / Reset (`state/region.json`)
-- `F6`: Command Console & Bridge Inspector (Live log, Undo, raw JSON dispatch, state export)
+- `F6`: Command Console & Bridge Inspector (Live log, Undo, raw JSON dispatch, WebSocket toggle, state export)
+- `V`: Toggle `first_person` / `third_person` camera
+- `P`: Toggle Photo Mode (`freeze_and_orbit`, mouse wheel zoom)
 - `Ctrl+Z`: Undo last undoable command via `CommandBus`
-- `WASD` + `Space` + `Left Click`: Move, Jump, Attack / Menu Raycast (when cursor visible)
+- `WASD` + `Space` + `Left Click` / `Right Click`: Move, Jump, Attack / Parry Window

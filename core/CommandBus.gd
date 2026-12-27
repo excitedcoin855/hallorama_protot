@@ -17,10 +17,15 @@ signal cutscene_requested(cutscene_id: String)
 signal snapshot_saved(path: String)
 signal snapshot_loaded(path: String)
 signal undo_requested()
+signal entity_teleported(entity_id: String, pos: Array)
+signal camera_mode_changed(mode: String)
+signal photo_mode_changed(enabled: bool)
+signal bridge_ws_toggled(enabled: bool, port: int)
 
 const VALID_HOSTILITY: Array[String] = ["hostile", "neutral", "friendly", "attracted"]
 const VALID_MOVEMENT_MODES: Array[String] = ["static", "guard_look", "patrol", "follow"]
 const VALID_GRAPHICS: Array[String] = ["ps2", "high", "wireframe"]
+const VALID_CAMERA_MODES: Array[String] = ["third_person", "first_person"]
 
 const MAX_SEEN_IDS: int = 512
 const MAX_HISTORY: int = 256
@@ -75,6 +80,14 @@ func execute(cmd: Dictionary) -> bool:
 			ok = _cmd_save_snapshot(cmd)
 		"load_snapshot":
 			ok = _cmd_load_snapshot(cmd)
+		"teleport_entity":
+			ok = _cmd_teleport_entity(cmd)
+		"set_camera_mode":
+			ok = _cmd_set_camera_mode(cmd)
+		"set_photo_mode":
+			ok = _cmd_set_photo_mode(cmd)
+		"set_bridge_ws":
+			ok = _cmd_set_bridge_ws(cmd)
 		"undo":
 			ok = undo_last()
 			return ok
@@ -313,4 +326,51 @@ func _cmd_save_snapshot(cmd: Dictionary) -> bool:
 func _cmd_load_snapshot(cmd: Dictionary) -> bool:
 	var path: String = str(cmd.get("path", "res://state/region.json"))
 	snapshot_loaded.emit(path)
+	return true
+
+func _cmd_teleport_entity(cmd: Dictionary) -> bool:
+	var eid: String = str(cmd.get("id", cmd.get("entity_id", "")))
+	var pos_raw: Variant = cmd.get("pos", null)
+	if eid.is_empty() or not (pos_raw is Array) or (pos_raw as Array).size() < 3:
+		return false
+	var target_pos: Vector3 = StateRegistry.arr_to_vec3(pos_raw)
+	var arr_pos: Array = StateRegistry.vec3_to_arr(target_pos)
+	if eid == "player":
+		var prev_arr: Array = (StateRegistry.player_telemetry.get("pos", [0.0, 0.1, 6.0]) as Array).duplicate(true)
+		StateRegistry.player_telemetry["pos"] = arr_pos
+		_push_undo({"action": "teleport_entity", "id": "player", "pos": prev_arr})
+		entity_teleported.emit("player", arr_pos)
+		return true
+	if not StateRegistry.has_entity(eid):
+		return false
+	var ent: Dictionary = StateRegistry.entities[eid] as Dictionary
+	var prev_pos: Array = (ent.get("pos", [0.0, 0.0, 0.0]) as Array).duplicate(true)
+	ent["pos"] = arr_pos
+	_push_undo({"action": "teleport_entity", "id": eid, "pos": prev_pos})
+	entity_teleported.emit(eid, arr_pos)
+	return true
+
+func _cmd_set_camera_mode(cmd: Dictionary) -> bool:
+	var mode: String = str(cmd.get("mode", "third_person"))
+	if not VALID_CAMERA_MODES.has(mode):
+		push_warning("CommandBus: invalid camera mode '%s'" % mode)
+		return false
+	var prev_mode: String = StateRegistry.camera_mode
+	StateRegistry.camera_mode = mode
+	_push_undo({"action": "set_camera_mode", "mode": prev_mode})
+	camera_mode_changed.emit(mode)
+	return true
+
+func _cmd_set_photo_mode(cmd: Dictionary) -> bool:
+	var prev_enabled: bool = StateRegistry.photo_mode
+	var enabled: bool = bool(cmd.get("enabled", not prev_enabled))
+	StateRegistry.photo_mode = enabled
+	_push_undo({"action": "set_photo_mode", "enabled": prev_enabled})
+	photo_mode_changed.emit(enabled)
+	return true
+
+func _cmd_set_bridge_ws(cmd: Dictionary) -> bool:
+	var enabled: bool = bool(cmd.get("enabled", true))
+	var port: int = clampi(int(cmd.get("port", 8765)), 1024, 65535)
+	bridge_ws_toggled.emit(enabled, port)
 	return true

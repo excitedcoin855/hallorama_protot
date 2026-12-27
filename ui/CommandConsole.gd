@@ -58,6 +58,22 @@ func _build_ui() -> void:
 		_status_label.text = "Displayed StateRegistry snapshot."
 	)
 	btn_row.add_child(btn_snap)
+
+	var btn_ws_on: Button = Button.new()
+	btn_ws_on.text = "WS:8765 On"
+	btn_ws_on.pressed.connect(func() -> void:
+		CommandBus.execute({"action": "set_bridge_ws", "enabled": true, "port": 8765})
+		_status_label.text = "WebSocket bridge requested on ws://127.0.0.1:8765"
+	)
+	btn_row.add_child(btn_ws_on)
+
+	var btn_ws_off: Button = Button.new()
+	btn_ws_off.text = "WS Off"
+	btn_ws_off.pressed.connect(func() -> void:
+		CommandBus.execute({"action": "set_bridge_ws", "enabled": false, "port": 8765})
+		_status_label.text = "WebSocket bridge stopped."
+	)
+	btn_row.add_child(btn_ws_off)
 	vbox.add_child(btn_row)
 
 	_status_label = Label.new()

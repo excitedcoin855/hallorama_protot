@@ -1,8 +1,8 @@
 class_name ImpactSystem
 extends Node
 
-# Phase 2 Extension Hook flags (reserved, inactive in v1)
-var allow_parry: bool = false
+# Phase 2 Extension Flags
+var allow_parry: bool = true
 var allow_groundbreak: bool = false
 var gore_enabled: bool = false
 
@@ -52,19 +52,20 @@ func trigger_impact(target_id: String, payload: Dictionary) -> void:
 		impact_vec = Vector3.FORWARD
 	impact_vec = impact_vec.normalized()
 	var force_mag: float = maxf(float(payload.get("impact_force", 1.0)), 0.1)
+	var parry_mult: float = 1.65 if (allow_parry and bool(payload.get("parried", false))) else 1.0
 
 	# Stage 2: Hitstop (real-time msec guard so Engine.time_scale always recovers)
 	if hitstop_ms > 0.0 and DisplayServer.get_name() != "headless":
 		_hitstop_active = true
-		_hitstop_end_msec = Time.get_ticks_msec() + int(round(hitstop_ms))
+		_hitstop_end_msec = Time.get_ticks_msec() + int(round(hitstop_ms * parry_mult))
 		Engine.time_scale = 0.05
 
 	# Stage 3: Camera Punch
 	if _camera_rig != null:
-		_camera_rig.apply_punch(-impact_vec, clampf(force_mag * 0.12, 0.15, 0.9))
+		_camera_rig.apply_punch(-impact_vec, clampf(force_mag * 0.12 * parry_mult, 0.15, 1.1))
 
 	# Stage 4: Physical Recoil
 	if _world_manager != null and _world_manager.has_method("apply_knockback"):
-		var impulse: Vector3 = impact_vec * knockback * clampf(force_mag * 0.25, 0.4, 2.0)
+		var impulse: Vector3 = impact_vec * knockback * clampf(force_mag * 0.25, 0.4, 2.0) * parry_mult
 		impulse.y = maxf(impulse.y, 2.5)
 		_world_manager.call("apply_knockback", target_id, impulse, ragdoll_blend)

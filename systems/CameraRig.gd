@@ -30,10 +30,26 @@ func _ready() -> void:
 	camera.far = 500.0
 	add_child(camera)
 	camera.current = true
+	CommandBus.camera_mode_changed.connect(_on_camera_mode_changed)
+	CommandBus.photo_mode_changed.connect(_on_photo_mode_changed)
+	perspective_mode = StateRegistry.camera_mode
+	freeze_and_orbit = StateRegistry.photo_mode
+
+func _on_camera_mode_changed(mode: String) -> void:
+	perspective_mode = mode
+
+func _on_photo_mode_changed(enabled: bool) -> void:
+	freeze_and_orbit = enabled
 
 func _unhandled_input(event: InputEvent) -> void:
 	if _cinema_override:
 		return
+	if event is InputEventMouseButton and freeze_and_orbit:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_UP:
+			follow_distance = clampf(follow_distance - 0.6, 2.0, 22.0)
+		elif mb.pressed and mb.button_index == MOUSE_BUTTON_WHEEL_DOWN:
+			follow_distance = clampf(follow_distance + 0.6, 2.0, 22.0)
 	if event is InputEventMouseMotion:
 		var mm: InputEventMouseMotion = event as InputEventMouseMotion
 		if DisplayServer.get_name() == "headless":

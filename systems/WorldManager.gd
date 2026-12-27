@@ -15,6 +15,8 @@ func setup(player_ref: Node3D, graphics: GraphicsManager, trigger_eval: TriggerE
 	CommandBus.entity_deleted.connect(_on_entity_deleted)
 	CommandBus.snapshot_saved.connect(_on_snapshot_saved)
 	CommandBus.snapshot_loaded.connect(_on_snapshot_loaded)
+	CommandBus.entity_teleported.connect(_on_entity_teleported)
+	CommandBus.photo_mode_changed.connect(_on_photo_mode_changed)
 
 func clear_all_entities() -> void:
 	for k: Variant in _entity_nodes.keys():
@@ -88,6 +90,22 @@ func _on_snapshot_loaded(path: String) -> void:
 		_trigger_eval.reset_once_flags()
 	rebuild_from_registry()
 
+func _on_entity_teleported(entity_id: String, pos_arr: Array) -> void:
+	var target_pos: Vector3 = StateRegistry.arr_to_vec3(pos_arr)
+	if entity_id == "player" and _player_ref != null:
+		_player_ref.global_position = target_pos
+		if _player_ref is CharacterBody3D:
+			(_player_ref as CharacterBody3D).velocity = Vector3.ZERO
+		return
+	var node: Node3D = get_entity_node(entity_id)
+	if node != null:
+		node.global_position = target_pos
+		if node is CharacterBody3D:
+			(node as CharacterBody3D).velocity = Vector3.ZERO
+
+func _on_photo_mode_changed(enabled: bool) -> void:
+	set_all_npcs_frozen(enabled)
+
 func _spawn_node(data: Dictionary) -> void:
 	var eid: String = str(data.get("id", ""))
 	var category: String = str(data.get("category", "building"))
@@ -107,10 +125,14 @@ func _spawn_node(data: Dictionary) -> void:
 		var npc_mat: Material = _graphics.create_swappable_material("npc", Color(0.88, 0.85, 0.80)) if _graphics != null else null
 		add_child(npc)
 		npc.setup(data, _player_ref, npc_mat)
+		if model_name.ends_with(".glb") or model_name.ends_with(".gltf"):
+			var gltf_visual: Node3D = _try_load_gltf_scene(model_name)
+			if gltf_visual != null:
+				npc.add_child(gltf_visual)
 		_entity_nodes[eid] = npc
 		return
 
-	# Building / prop primitive (or future .glb/.gltf loader with safe fallback)
+	# Building / prop: try runtime .glb/.gltf first, fallback cleanly to primitive box
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = eid
 	body.set_meta("entity_id", eid)
@@ -127,14 +149,41 @@ func _spawn_node(data: Dictionary) -> void:
 	col.position = Vector3(0.0, scale_v.y * 0.5, 0.0)
 	body.add_child(col)
 
-	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
-	var box: BoxMesh = BoxMesh.new()
-	box.size = scale_v
-	mesh_inst.mesh = box
-	mesh_inst.position = Vector3(0.0, scale_v.y * 0.5, 0.0)
-	if _graphics != null:
-		mesh_inst.material_override = _graphics.create_swappable_material("building", Color(0.86, 0.82, 0.76))
-	body.add_child(mesh_inst)
+	var loaded_gltf: Node3D = null
+	if model_name.ends_with(".glb") or model_name.ends_with(".gltf"):
+		loaded_gltf = _try_load_gltf_scene(model_name)
+
+	if loaded_gltf != null:
+		loaded_gltf.scale = scale_v
+		body.add_child(loaded_gltf)
+	else:
+		var mesh_inst: MeshInstance3D = MeshInstance3D.new()
+		var box: BoxMesh = BoxMesh.new()
+		box.size = scale_v
+		mesh_inst.mesh = box
+		mesh_inst.position = Vector3(0.0, scale_v.y * 0.5, 0.0)
+		if _graphics != null:
+			mesh_inst.material_override = _graphics.create_swappable_material("building", Color(0.86, 0.82, 0.76))
+		body.add_child(mesh_inst)
 
 	add_child(body)
 	_entity_nodes[eid] = body
+
+func _try_load_gltf_scene(model_name: String) -> Node3D:
+	var res_path: String = "%s/%s" % [AssetScanner.MODELS_DIR, model_name]
+	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	if not FileAccess.file_exists(abs_path):
+		push_warning("WorldManager: missing model '%s'; falling back to primitive" % res_path)
+		return null
+	var gltf_doc: GLTFDocument = GLTFDocument.new()
+	var gltf_state: GLTFState = GLTFState.new()
+	var err: int = gltf_doc.append_from_file(abs_path, gltf_state)
+	if err != OK:
+		push_warning("WorldManager: failed to parse GLTF '%s' (err=%d); falling back to primitive" % [res_path, err])
+		return null
+	var scene: Node = gltf_doc.generate_scene(gltf_state)
+	if scene is Node3D:
+		return scene as Node3D
+	if scene != null:
+		scene.queue_free()
+	return null

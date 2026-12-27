@@ -12,7 +12,7 @@ func setup(dev_menu: DevMenu, feel_menu: FeelTriggerMenu, story_menu: StoryCinem
 	hud_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	hud_bar.position = Vector2(12.0, 12.0)
 	_hud_label = Label.new()
-	_hud_label.text = "HALLORAMA PROTOT | [F1] Dev  [F2] Feel/Triggers  [F3] Story/Cinema  [F4] Graphics  [F5/F9] Save/Reset  [F6] Console  [Ctrl+Z] Undo"
+	_hud_label.text = "HALLORAMA PROTOT | [F1] Dev  [F2] Feel/Triggers  [F3] Story/Cinema  [F4] Graphics/Cam  [F5/F9] Save/Reset  [F6] Console/WS  [V] 1P/3P  [P] Photo  [RMB] Parry"
 	hud_bar.add_child(_hud_label)
 	add_child(hud_bar)
 
@@ -55,6 +55,13 @@ func _update_mouse_mode() -> void:
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
+func _is_typing_in_ui() -> bool:
+	var vp: Viewport = get_viewport()
+	if vp == null:
+		return false
+	var focus: Control = vp.gui_get_focus_owner()
+	return focus is TextEdit or focus is LineEdit
+
 func _unhandled_input(event: InputEvent) -> void:
 	if not (event is InputEventKey):
 		return
@@ -62,7 +69,7 @@ func _unhandled_input(event: InputEvent) -> void:
 	if not ke.pressed or ke.echo:
 		return
 
-	if ke.ctrl_pressed and ke.keycode == KEY_Z:
+	if ke.ctrl_pressed and ke.keycode == KEY_Z and not _is_typing_in_ui():
 		CommandBus.execute({"action": "undo"})
 		get_viewport().set_input_as_handled()
 		return
@@ -82,5 +89,12 @@ func _unhandled_input(event: InputEvent) -> void:
 			toggle_panel("F6")
 		KEY_F9:
 			CommandBus.execute({"action": "load_snapshot", "path": Persistence.REGION_PATH})
+		KEY_V:
+			if not _is_typing_in_ui():
+				var next_mode: String = "first_person" if StateRegistry.camera_mode == "third_person" else "third_person"
+				CommandBus.execute({"action": "set_camera_mode", "mode": next_mode})
+		KEY_P:
+			if not _is_typing_in_ui():
+				CommandBus.execute({"action": "set_photo_mode", "enabled": not StateRegistry.photo_mode})
 		KEY_ESCAPE:
 			close_all()

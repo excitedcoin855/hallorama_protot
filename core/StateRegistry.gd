@@ -21,6 +21,8 @@ var graphics: Dictionary = DEFAULT_GRAPHICS.duplicate(true)
 var triggers: Array[Dictionary] = []
 var story_graph: Dictionary = {"nodes": []}
 var active_story_node: String = "m_01"
+var camera_mode: String = "third_person"
+var photo_mode: bool = false
 var player_telemetry: Dictionary = {
 	"pos": [0.0, 1.0, 6.0],
 	"vel": [0.0, 0.0, 0.0],
@@ -130,6 +132,8 @@ func to_bridge_snapshot() -> Dictionary:
 		"timestamp": int(Time.get_unix_time_from_system()),
 		"region_id": region_id,
 		"graphics_preset": str(graphics.get("preset", "high")),
+		"camera_mode": camera_mode,
+		"photo_mode": photo_mode,
 		"feel": feel.duplicate(true),
 		"player": player_telemetry.duplicate(true),
 		"active_story_node": active_story_node,

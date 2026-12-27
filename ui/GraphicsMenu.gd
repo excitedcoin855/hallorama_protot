@@ -10,6 +10,8 @@ func setup() -> void:
 	custom_minimum_size = Vector2(340.0, 0.0)
 	_build_ui()
 	CommandBus.graphics_preset_changed.connect(_on_preset_changed)
+	CommandBus.camera_mode_changed.connect(func(_m: String) -> void: _refresh_status())
+	CommandBus.photo_mode_changed.connect(func(_e: bool) -> void: _refresh_status())
 	_refresh_status()
 
 func _build_ui() -> void:
@@ -18,7 +20,7 @@ func _build_ui() -> void:
 	add_child(vbox)
 
 	var title: Label = Label.new()
-	title.text = "F4 — Graphics & Master Shader"
+	title.text = "F4 — Graphics, Shader & Camera"
 	vbox.add_child(title)
 
 	var btn_row: HBoxContainer = HBoxContainer.new()
@@ -74,6 +76,27 @@ func _build_ui() -> void:
 	depth_row.add_child(_depth_slider)
 	vbox.add_child(depth_row)
 
+	vbox.add_child(HSeparator.new())
+	var cam_row: HBoxContainer = HBoxContainer.new()
+	var btn_3p: Button = Button.new()
+	btn_3p.text = "3rd Person (V)"
+	btn_3p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_3p.pressed.connect(func() -> void: CommandBus.execute({"action": "set_camera_mode", "mode": "third_person"}))
+	cam_row.add_child(btn_3p)
+
+	var btn_1p: Button = Button.new()
+	btn_1p.text = "1st Person (V)"
+	btn_1p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_1p.pressed.connect(func() -> void: CommandBus.execute({"action": "set_camera_mode", "mode": "first_person"}))
+	cam_row.add_child(btn_1p)
+
+	var btn_photo: Button = Button.new()
+	btn_photo.text = "Photo Mode (P)"
+	btn_photo.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_photo.pressed.connect(func() -> void: CommandBus.execute({"action": "set_photo_mode", "enabled": not StateRegistry.photo_mode}))
+	cam_row.add_child(btn_photo)
+	vbox.add_child(cam_row)
+
 	_status_label = Label.new()
 	vbox.add_child(_status_label)
 
@@ -82,8 +105,10 @@ func _on_preset_changed(_preset: String) -> void:
 
 func _refresh_status() -> void:
 	if _status_label != null:
-		_status_label.text = "Active Preset: %s | Snap: %.0f | Depth: %.0f" % [
+		_status_label.text = "Preset: %s | Cam: %s | Photo: %s | Snap: %.0f | Depth: %.0f" % [
 			str(StateRegistry.graphics.get("preset", "high")).to_upper(),
+			StateRegistry.camera_mode,
+			"ON" if StateRegistry.photo_mode else "OFF",
 			float(StateRegistry.graphics.get("vertex_snap_res", 160.0)),
 			float(StateRegistry.graphics.get("color_depth", 32.0)),
 		]

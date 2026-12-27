@@ -118,6 +118,7 @@ func _ensure_input_map() -> void:
 	_bind_key("move_right", KEY_D)
 	_bind_key("jump", KEY_SPACE)
 	_bind_mouse("attack", MOUSE_BUTTON_LEFT)
+	_bind_mouse("parry", MOUSE_BUTTON_RIGHT)
 
 func _bind_key(action_name: String, keycode: Key) -> void:
 	if not InputMap.has_action(action_name):
