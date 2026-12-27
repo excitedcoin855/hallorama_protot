@@ -303,7 +303,7 @@ func _spawn_node(data: Dictionary) -> void:
 
 func _try_load_gltf_scene(model_name: String) -> Node3D:
 	var res_path: String = "%s/%s" % [AssetScanner.MODELS_DIR, model_name]
-	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	var abs_path: String = Persistence.resolve_path(res_path)
 	if not FileAccess.file_exists(abs_path):
 		push_warning("WorldManager: missing model '%s'; falling back to primitive" % res_path)
 		return null

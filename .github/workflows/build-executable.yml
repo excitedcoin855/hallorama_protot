@@ -1,0 +1,47 @@
+name: Build Executables (.exe & Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    env:
+      GODOT_VERSION: "4.8"
+      GODOT_STATUS: "stable"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Godot & Export Templates
+        run: |
+          mkdir -p "$HOME/.local/bin" "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}"
+          curl -sSL -o /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64.zip"
+          unzip -q /tmp/godot.zip -d "$HOME/.local/bin"
+          mv "$HOME/.local/bin/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_linux.x86_64" "$HOME/.local/bin/godot"
+          chmod +x "$HOME/.local/bin/godot"
+          curl -sSL -o /tmp/templates.tpz "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-${GODOT_STATUS}/Godot_v${GODOT_VERSION}-${GODOT_STATUS}_export_templates.tpz"
+          unzip -q /tmp/templates.tpz -d /tmp/tpz
+          mv /tmp/tpz/templates/* "$HOME/.local/share/godot/export_templates/${GODOT_VERSION}.${GODOT_STATUS}/"
+          rm -rf /tmp/godot.zip /tmp/templates.tpz /tmp/tpz
+
+      - name: Export Linux & Windows Executables
+        run: |
+          chmod +x export.sh
+          GODOT_BIN="$HOME/.local/bin/godot" ./export.sh all
+          cd dist/linux && zip -qr ../hallorama_protot-linux-x86_64.zip . && cd ../..
+          cd dist/windows && zip -qr ../hallorama_protot-windows-x86_64.zip . && cd ../..
+
+      - name: Upload Linux Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: hallorama_protot-linux-x86_64
+          path: dist/hallorama_protot-linux-x86_64.zip
+
+      - name: Upload Windows (.exe) Bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: hallorama_protot-windows-x86_64
+          path: dist/hallorama_protot-windows-x86_64.zip

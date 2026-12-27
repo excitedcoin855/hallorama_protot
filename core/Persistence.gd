@@ -11,8 +11,14 @@ const REGIONS_DIR: String = "res://state/regions"
 const SNAPSHOTS_DIR: String = "res://state/snapshots"
 const STATE_OUT_PATH: String = "res://bridge/state_out.json"
 
+static func resolve_path(res_path: String) -> String:
+	if OS.has_feature("template") and res_path.begins_with("res://"):
+		var rel: String = res_path.trim_prefix("res://")
+		return OS.get_executable_path().get_base_dir().path_join(rel)
+	return ProjectSettings.globalize_path(res_path)
+
 static func write_json_atomic(res_path: String, data: Variant) -> bool:
-	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	var abs_path: String = resolve_path(res_path)
 	var parent_dir: String = abs_path.get_base_dir()
 	var mk_err: int = DirAccess.make_dir_recursive_absolute(parent_dir)
 	if mk_err != OK and mk_err != ERR_ALREADY_EXISTS:
@@ -36,7 +42,7 @@ static func write_json_atomic(res_path: String, data: Variant) -> bool:
 	return true
 
 static func read_json_safe(res_path: String, fallback: Variant = null) -> Variant:
-	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	var abs_path: String = resolve_path(res_path)
 	if not FileAccess.file_exists(abs_path):
 		return fallback
 	var file: FileAccess = FileAccess.open(abs_path, FileAccess.READ)
@@ -69,7 +75,7 @@ static func load_region_snapshot(path: String = REGION_PATH) -> Dictionary:
 
 static func list_regions() -> Array[String]:
 	var out: Array[String] = []
-	var abs_dir: String = ProjectSettings.globalize_path(REGIONS_DIR)
+	var abs_dir: String = resolve_path(REGIONS_DIR)
 	var dir: DirAccess = DirAccess.open(abs_dir)
 	if dir == null:
 		return out
@@ -134,7 +140,7 @@ static func load_story_graph() -> Dictionary:
 
 static func list_cutscenes() -> Array[String]:
 	var out: Array[String] = []
-	var abs_dir: String = ProjectSettings.globalize_path(CUTSCENES_DIR)
+	var abs_dir: String = resolve_path(CUTSCENES_DIR)
 	var dir: DirAccess = DirAccess.open(abs_dir)
 	if dir == null:
 		return out

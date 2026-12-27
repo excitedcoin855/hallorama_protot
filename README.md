@@ -19,6 +19,18 @@ godot --path .      # or: prime-run godot --path . (hybrid NVIDIA)
 
 > **Troubleshooting a blank screen:** On a fresh clone (before `.godot/` exists), running `godot --path .` directly without `--import` fails to find `class_name` scripts. Running `./run.sh` or `godot --headless --path . --import` fixes it. If Vulkan has driver issues, run `./run.sh --rendering-driver opengl3`.
 
+### One-Click Launcher & Standalone Executables (`.x86_64` / `.exe`)
+```bash
+# Install clickable Linux app menu icon (+ optional Desktop shortcut):
+./install-desktop.sh --desktop
+
+# Export standalone binaries (with editable state/, bridge/, cutscenes/, assets/ alongside):
+./export.sh linux      # -> dist/linux/hallorama_protot.x86_64
+./export.sh windows    # -> dist/windows/hallorama_protot.exe
+./export.sh all
+```
+*(No local export templates? Run the **"Build Executables (.exe & Linux)"** workflow from the GitHub Actions tab to download ready-made Windows `.exe` and Linux `.x86_64` zips.)*
+
 Run the automated headless verification suite (JSON check + import/parse + shader compile + 120-frame scene boot + integration smoke suite):
 
 ```bash

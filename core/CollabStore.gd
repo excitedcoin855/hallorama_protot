@@ -19,7 +19,7 @@ static func workspace_path(name: String) -> String:
 
 static func list_workspaces() -> Array[String]:
 	var out: Array[String] = []
-	var abs_dir: String = ProjectSettings.globalize_path(WORKSPACES_DIR)
+	var abs_dir: String = Persistence.resolve_path(WORKSPACES_DIR)
 	var dir: DirAccess = DirAccess.open(abs_dir)
 	if dir == null:
 		return out
@@ -40,7 +40,7 @@ static func load_workspace(name: String) -> Dictionary:
 	return {}
 
 static func delete_workspace(name: String) -> bool:
-	var abs_path: String = ProjectSettings.globalize_path(workspace_path(name))
+	var abs_path: String = Persistence.resolve_path(workspace_path(name))
 	if not FileAccess.file_exists(abs_path):
 		return false
 	return DirAccess.remove_absolute(abs_path) == OK

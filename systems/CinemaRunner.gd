@@ -210,12 +210,12 @@ func _draw_ghost_paths() -> void:
 
 func _scan_mtimes() -> void:
 	for fname: String in Persistence.list_cutscenes():
-		var abs_path: String = ProjectSettings.globalize_path("%s/%s" % [Persistence.CUTSCENES_DIR, fname])
+		var abs_path: String = Persistence.resolve_path("%s/%s" % [Persistence.CUTSCENES_DIR, fname])
 		_cutscene_mtimes[fname] = FileAccess.get_modified_time(abs_path)
 
 func _check_hot_reload() -> void:
 	for fname: String in Persistence.list_cutscenes():
-		var abs_path: String = ProjectSettings.globalize_path("%s/%s" % [Persistence.CUTSCENES_DIR, fname])
+		var abs_path: String = Persistence.resolve_path("%s/%s" % [Persistence.CUTSCENES_DIR, fname])
 		var mtime: int = FileAccess.get_modified_time(abs_path)
 		if _cutscene_mtimes.get(fname, -1) != mtime:
 			_cutscene_mtimes[fname] = mtime

@@ -101,7 +101,7 @@ static func get_fallback_ps2_texture() -> Texture2D:
 	return _cached_ps2_tex
 
 static func _try_load_tex(res_path: String) -> Texture2D:
-	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	var abs_path: String = Persistence.resolve_path(res_path)
 	if not FileAccess.file_exists(abs_path):
 		return null
 	if ResourceLoader.exists(res_path):
@@ -115,7 +115,7 @@ static func _try_load_tex(res_path: String) -> Texture2D:
 
 static func _list_with_exts(res_dir: String, exts: Array[String]) -> Array[String]:
 	var out: Array[String] = []
-	var abs_dir: String = ProjectSettings.globalize_path(res_dir)
+	var abs_dir: String = Persistence.resolve_path(res_dir)
 	var dir: DirAccess = DirAccess.open(abs_dir)
 	if dir == null:
 		return out

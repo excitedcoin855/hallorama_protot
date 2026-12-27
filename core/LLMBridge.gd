@@ -92,7 +92,7 @@ func _poll_ws_server() -> void:
 			_ws_peers.remove_at(i)
 
 func poll_command_in(force: bool = false) -> int:
-	var abs_path: String = ProjectSettings.globalize_path(COMMAND_IN_PATH)
+	var abs_path: String = Persistence.resolve_path(COMMAND_IN_PATH)
 	if not FileAccess.file_exists(abs_path):
 		return 0
 	var mtime: int = FileAccess.get_modified_time(abs_path)
