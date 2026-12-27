@@ -9,6 +9,7 @@ var _updating_sliders: bool = false
 func setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(540.0, 0.0)
+	UITheme.style_panel(self, Color(0.96, 0.66, 0.22, 0.9))
 	_build_ui()
 	CommandBus.feel_updated.connect(_on_feel_updated)
 	CommandBus.trigger_added.connect(_on_triggers_changed)

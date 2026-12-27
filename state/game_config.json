@@ -1,0 +1,8 @@
+{
+	"game_title": "Hallorama Protot",
+	"start_region": "sandbox_01",
+	"start_story_node": "m_01",
+	"default_graphics": "high",
+	"default_camera_mode": "third_person",
+	"hide_editor_hud_on_play": false
+}

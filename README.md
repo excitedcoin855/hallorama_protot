@@ -49,12 +49,13 @@ Run the automated headless verification suite (JSON check + import/parse + shade
 
 | Key | Panel | Capabilities |
 | :--- | :--- | :--- |
-| `F1` | Dev Menu | Asset spawner (primitives + runtime `.glb`/`.gltf`), **Grid Snap (1m) + `R` 45° Rotate**, Select / Waypoint / Delete raycasts, Hostility & Movement Mode inspector, **Region Switcher** (`sandbox_01`, `castle_keep`, `cyber_alley`), Snapshots |
+| `F1` | Dev Menu | Asset spawner (primitives + runtime `.glb`/`.gltf`), **Filter Search**, **Save/Spawn Prefabs**, **Grid Snap (1m) + `R` 45° Rotate**, Select / Waypoint / Delete raycasts, Hostility & Movement Mode inspector, **Region Switcher**, Snapshots |
 | `F2` | Feel & Triggers | Live sliders (`hitstop_ms`, `knockback`, `ragdoll_blend`, `turn_inertia`, `fluid_drag`) + Event Trigger dropdown table (`on_enter`, `on_hit`, `on_kill`, `on_anim_frame`, `on_mission_state`) |
 | `F3` | Story Graph & Cinema | `GraphEdit` node linker (cycles allowed), Dry-Run Validator (orphans, dead links, missing cutscenes/actors, zero-delay loops), **Advance Story** live runner, camera capture, scrubber, 3D ghost paths, `"audio"` track playback, hot-reload |
 | `F4` | Graphics & Camera | Live **`PS2`** (vertex snapping, nearest-neighbor, color banding) / **`HIGH`** / **`WIREFRAME`** shader swapper + 1P/3P & Photo Mode buttons |
 | `F6` | Command Console & WS | Live command history, Undo, raw JSON command execution, `StateRegistry` snapshot inspector, optional WebSocket bridge (`ws://127.0.0.1:8765`), and **LAN Co-op (`ENetMultiplayerPeer` `:24567`)** |
 | `F7` | **Collab & Workspaces** | Store separate work layers in `state/workspaces/*.json`, diff vs `main`, 3-way merge (`abort_on_conflict`, `keep_both`, `theirs`, `ours`), and **Export AI Brief** (`bridge/collab_report.json`) |
+| `F8` | **Files, Import & Game Setup** | **Import File(s) / Folder** (`FileDialog`) or **drag-and-drop** onto the window to auto-sort files into their functional folder (`assets/models`, `textures/high|ps2`, `audio/sfx|music|dialogue`, `ui`, `cutscenes`, `regions`, `prefabs`), browse/open folders, spawn models/prefabs, and edit `state/game_config.json` (Title, Start Region, Default Graphics/Camera, Play Mode). Press **`Tab`** for clean Play Mode. |
 
 ## Multi-Person & AI Collaboration (`./collab.sh` + `F7`)
 

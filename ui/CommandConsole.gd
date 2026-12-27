@@ -7,7 +7,8 @@ var _status_label: Label = null
 
 func setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	custom_minimum_size = Vector2(560.0, 420.0)
+	custom_minimum_size = Vector2(600.0, 440.0)
+	UITheme.style_panel(self, Color(0.95, 0.42, 0.48, 0.9))
 	_build_ui()
 	CommandBus.command_executed.connect(_on_command_executed)
 	_refresh_log()

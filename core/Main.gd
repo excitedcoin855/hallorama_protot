@@ -15,6 +15,13 @@ var _menu_router: MenuRouter = null
 func _ready() -> void:
 	_ensure_input_map()
 
+	# Step 0: Ensure functional folder structure exists (with drop-in README notes)
+	ProjectLayout.ensure_structure(true)
+	var game_cfg: Dictionary = ProjectLayout.load_game_config()
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_title(str(game_cfg.get("game_title", "Hallorama Protot")))
+	StateRegistry.camera_mode = str(game_cfg.get("default_camera_mode", StateRegistry.camera_mode))
+
 	# Step 1: Locate minimal scene nodes
 	var sun: DirectionalLight3D = get_node_or_null("DirectionalLight3D") as DirectionalLight3D
 	var world_env: WorldEnvironment = get_node_or_null("WorldEnvironment") as WorldEnvironment
@@ -69,12 +76,12 @@ func _ready() -> void:
 	_cinema_runner.setup(_camera_rig, _world_manager, _player)
 
 	# Emit baseline presets
-	_graphics.apply_preset(str(StateRegistry.graphics.get("preset", "high")))
+	_graphics.apply_preset(str(StateRegistry.graphics.get("preset", game_cfg.get("default_graphics", "high"))))
 	CommandBus.feel_updated.emit(StateRegistry.feel.duplicate(true))
 
 	# Step 4: Hydrate region.json
 	var region_data: Dictionary = Persistence.load_region_snapshot(Persistence.REGION_PATH)
-	StateRegistry.region_id = str(region_data.get("region_id", "sandbox_01"))
+	StateRegistry.region_id = str(region_data.get("region_id", game_cfg.get("start_region", "sandbox_01")))
 	StateRegistry.entities.clear()
 	var ent_list: Variant = region_data.get("entities", [])
 	if ent_list is Array:
@@ -91,7 +98,7 @@ func _ready() -> void:
 	add_child(_story_runner)
 	_story_runner.setup(_cinema_runner)
 
-	# Procedural F1-F6 UI Menus
+	# Procedural F1-F8 UI Menus
 	var dev_menu: DevMenu = DevMenu.new()
 	dev_menu.setup(_camera_rig)
 
@@ -110,10 +117,15 @@ func _ready() -> void:
 	var collab_menu: CollabMenu = CollabMenu.new()
 	collab_menu.setup()
 
+	var import_menu: AssetImportMenu = AssetImportMenu.new()
+	import_menu.setup()
+
 	_menu_router = MenuRouter.new()
 	_menu_router.name = "MenuRouter"
 	add_child(_menu_router)
-	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu)
+	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu, import_menu)
+	if bool(game_cfg.get("hide_editor_hud_on_play", false)):
+		_menu_router.set_play_mode(true)
 
 	# Step 6: Start LLMBridge & NetSync (LAN Co-op replication hook)
 	_llm_bridge = LLMBridge.new()

@@ -3,34 +3,71 @@ extends CanvasLayer
 
 var _panels: Dictionary = {}
 var _active_key: String = ""
+var _play_mode: bool = false
+var _hud_bar: PanelContainer = null
+var _status_panel: PanelContainer = null
+var _toast_panel: PanelContainer = null
+var _toast_label: Label = null
+var _toast_timer: float = 0.0
 var _hud_label: Label = null
 var _status_hud: Label = null
 var _crosshair: ColorRect = null
 var _hud_timer: float = 0.0
+var _dev_menu: DevMenu = null
+var _import_menu: AssetImportMenu = null
 
-func setup(dev_menu: DevMenu, feel_menu: FeelTriggerMenu, story_menu: StoryCinemaMenu, gfx_menu: GraphicsMenu, console_menu: CommandConsole, collab_menu: CollabMenu = null) -> void:
+func setup(
+	dev_menu: DevMenu,
+	feel_menu: FeelTriggerMenu,
+	story_menu: StoryCinemaMenu,
+	gfx_menu: GraphicsMenu,
+	console_menu: CommandConsole,
+	collab_menu: CollabMenu = null,
+	import_menu: AssetImportMenu = null
+) -> void:
 	layer = 10
+	_dev_menu = dev_menu
+	_import_menu = import_menu
 
-	var hud_bar: PanelContainer = PanelContainer.new()
-	hud_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	hud_bar.position = Vector2(12.0, 12.0)
+	_hud_bar = PanelContainer.new()
+	_hud_bar.mouse_filter = Control.MOUSE_FILTER_STOP
+	_hud_bar.position = Vector2(12.0, 12.0)
+	UITheme.style_pill(_hud_bar)
 	_hud_label = Label.new()
-	_hud_label.text = "HALLORAMA | [F1] Dev  [F2] Feel  [F3] Story  [F4] Gfx/Cam  [F5/F9] Save/Reset  [F6] Console/WS  [F7] Collab  [V] 1P/3P  [P] Photo  [G] Slam"
-	hud_bar.add_child(_hud_label)
-	add_child(hud_bar)
+	_hud_label.text = "[F1] Dev  [F2] Feel  [F3] Story  [F4] Gfx/Cam  [F5/F9] Save/Reset  [F6] Console  [F7] Collab  [F8] Import/Game  [Tab] Play  [V] 1P/3P  [P] Photo  [G] Slam"
+	_hud_bar.add_child(_hud_label)
+	add_child(_hud_bar)
 
 	# Bottom-left live telemetry pill
-	var status_panel: PanelContainer = PanelContainer.new()
-	status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	status_panel.anchor_top = 1.0
-	status_panel.anchor_bottom = 1.0
-	status_panel.offset_left = 12.0
-	status_panel.offset_top = -42.0
-	status_panel.offset_right = 680.0
-	status_panel.offset_bottom = -12.0
+	_status_panel = PanelContainer.new()
+	_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_status_panel.anchor_top = 1.0
+	_status_panel.anchor_bottom = 1.0
+	_status_panel.offset_left = 12.0
+	_status_panel.offset_top = -42.0
+	_status_panel.offset_right = 700.0
+	_status_panel.offset_bottom = -12.0
+	UITheme.style_pill(_status_panel)
 	_status_hud = Label.new()
-	status_panel.add_child(_status_hud)
-	add_child(status_panel)
+	_status_panel.add_child(_status_hud)
+	add_child(_status_panel)
+
+	# Bottom-right auto-fading toast notifications
+	_toast_panel = PanelContainer.new()
+	_toast_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_toast_panel.anchor_left = 1.0
+	_toast_panel.anchor_right = 1.0
+	_toast_panel.anchor_top = 1.0
+	_toast_panel.anchor_bottom = 1.0
+	_toast_panel.offset_left = -430.0
+	_toast_panel.offset_right = -12.0
+	_toast_panel.offset_top = -54.0
+	_toast_panel.offset_bottom = -12.0
+	_toast_panel.visible = false
+	UITheme.style_toast(_toast_panel)
+	_toast_label = Label.new()
+	_toast_panel.add_child(_toast_label)
+	add_child(_toast_panel)
 
 	# Subtle center crosshair dot when menus are closed
 	_crosshair = ColorRect.new()
@@ -54,6 +91,19 @@ func setup(dev_menu: DevMenu, feel_menu: FeelTriggerMenu, story_menu: StoryCinem
 	_register_panel("F6", console_menu)
 	if collab_menu != null:
 		_register_panel("F7", collab_menu)
+	if import_menu != null:
+		_register_panel("F8", import_menu)
+		import_menu.assets_changed.connect(func(summary: String) -> void:
+			if _dev_menu != null:
+				_dev_menu.refresh_assets()
+			show_toast(summary)
+		)
+		import_menu.play_mode_requested.connect(func() -> void: set_play_mode(true))
+
+	var vp: Viewport = get_viewport()
+	if vp != null:
+		vp.files_dropped.connect(_on_files_dropped)
+
 	_update_mouse_mode()
 	_refresh_status_hud()
 
@@ -62,6 +112,41 @@ func _process(delta: float) -> void:
 	if _hud_timer >= 0.15:
 		_hud_timer = 0.0
 		_refresh_status_hud()
+	if _toast_timer > 0.0:
+		_toast_timer -= delta
+		if _toast_timer <= 0.0 and _toast_panel != null:
+			_toast_panel.visible = false
+
+func show_toast(msg: String, duration: float = 3.2) -> void:
+	if _toast_panel == null or _toast_label == null:
+		return
+	_toast_label.text = msg
+	_toast_panel.visible = true
+	_toast_timer = duration
+
+func set_play_mode(enabled: bool) -> void:
+	_play_mode = enabled
+	if enabled:
+		close_all()
+	if _hud_bar != null:
+		_hud_bar.visible = not enabled
+	if _status_panel != null:
+		_status_panel.visible = not enabled
+	if enabled:
+		show_toast("Play Mode ON — press Tab or F1-F8 for editor menus", 2.4)
+
+func _on_files_dropped(files: PackedStringArray) -> void:
+	if _import_menu != null:
+		_import_menu.import_paths(files)
+	else:
+		for f: String in files:
+			if DirAccess.dir_exists_absolute(f):
+				ProjectLayout.import_folder_recursive(f)
+			else:
+				ProjectLayout.import_file(f)
+		if _dev_menu != null:
+			_dev_menu.refresh_assets()
+		show_toast("Dropped & imported %d item(s)." % files.size())
 
 func _refresh_status_hud() -> void:
 	if _status_hud == null:
@@ -89,6 +174,8 @@ func _register_panel(key: String, panel: Control) -> void:
 	_panels[key] = panel
 
 func toggle_panel(key: String) -> void:
+	if _play_mode:
+		set_play_mode(false)
 	if _active_key == key:
 		_active_key = ""
 	else:
@@ -145,19 +232,29 @@ func _unhandled_input(event: InputEvent) -> void:
 			toggle_panel("F4")
 		KEY_F5:
 			CommandBus.execute({"action": "save_snapshot", "path": Persistence.REGION_PATH})
+			show_toast("Saved region snapshot (state/region.json)")
 		KEY_F6:
 			toggle_panel("F6")
 		KEY_F7:
 			toggle_panel("F7")
+		KEY_F8:
+			toggle_panel("F8")
 		KEY_F9:
 			CommandBus.execute({"action": "load_snapshot", "path": Persistence.REGION_PATH})
+			show_toast("Reset world to state/region.json")
+		KEY_TAB:
+			if not _is_typing_in_ui():
+				set_play_mode(not _play_mode)
+				get_viewport().set_input_as_handled()
 		KEY_V:
 			if not _is_typing_in_ui():
 				var next_mode: String = "first_person" if StateRegistry.camera_mode == "third_person" else "third_person"
 				CommandBus.execute({"action": "set_camera_mode", "mode": next_mode})
+				show_toast("Camera: %s" % next_mode)
 		KEY_P:
 			if not _is_typing_in_ui():
 				CommandBus.execute({"action": "set_photo_mode", "enabled": not StateRegistry.photo_mode})
+				show_toast("Photo Mode: %s" % ("ON" if StateRegistry.photo_mode else "OFF"))
 		KEY_G:
 			if not _is_typing_in_ui():
 				CommandBus.execute({"action": "trigger_groundbreak", "radius": 9.0, "force": 22.0})

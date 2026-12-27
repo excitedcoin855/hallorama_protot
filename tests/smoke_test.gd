@@ -259,6 +259,39 @@ func _ready() -> void:
 	if not orig_collab_raw.is_empty():
 		_write_raw("res://bridge/collab_report.json", orig_collab_raw)
 
+	# 12. ProjectLayout: auto-folder structure, file classifier, import router, prefabs, game_config
+	var layout_res: Dictionary = ProjectLayout.ensure_structure(true)
+	_assert(bool(layout_res.get("ok", false)) and int(layout_res.get("verified_count", 0)) >= 14, "ProjectLayout ensures all functional folders")
+	_assert(ProjectLayout.classify_file("hero_model.glb") == "models", "ProjectLayout routes .glb to models")
+	_assert(ProjectLayout.classify_file("music_boss_theme.ogg") == "audio_music", "ProjectLayout routes music_*.ogg to audio_music")
+	_assert(ProjectLayout.classify_file("wall_ps2.png") == "textures_ps2", "ProjectLayout routes *ps2*.png to textures_ps2")
+	_assert(ProjectLayout.classify_file("cs_intro.json") == "cutscenes", "ProjectLayout routes cs_*.json to cutscenes")
+
+	var tmp_src: String = "/tmp/_hallorama_smoke_model.glb"
+	var sf_out: FileAccess = FileAccess.open(tmp_src, FileAccess.WRITE)
+	if sf_out != null:
+		sf_out.store_string("MOCK_GLB")
+		sf_out.close()
+	var imp_res: Dictionary = ProjectLayout.import_file(tmp_src, "auto")
+	_assert(bool(imp_res.get("ok", false)) and str(imp_res.get("category", "")) == "models", "ProjectLayout imports file into auto-detected folder")
+	if bool(imp_res.get("ok", false)):
+		DirAccess.remove_absolute(str(imp_res.get("dest_abs_path", "")))
+	if FileAccess.file_exists(tmp_src):
+		DirAccess.remove_absolute(tmp_src)
+
+	var pf_save: Dictionary = ProjectLayout.save_prefab("_smoke_prop", {"category": "building", "model": "primitive_building_box", "scale": [2.0, 2.0, 2.0]})
+	var pf_load: Dictionary = ProjectLayout.load_prefab("_smoke_prop")
+	_assert(bool(pf_save.get("ok", false)) and str(pf_load.get("model", "")) == "primitive_building_box", "ProjectLayout prefab save/load round-trip works")
+	var pf_abs: String = Persistence.resolve_path(str(pf_save.get("path", "")))
+	if FileAccess.file_exists(pf_abs):
+		DirAccess.remove_absolute(pf_abs)
+
+	var orig_gcfg: Dictionary = ProjectLayout.load_game_config()
+	var cfg_test: Dictionary = orig_gcfg.duplicate(true)
+	cfg_test["game_title"] = "My Test Game"
+	_assert(ProjectLayout.save_game_config(cfg_test) and str(ProjectLayout.load_game_config().get("game_title", "")) == "My Test Game", "ProjectLayout game_config.json round-trip works")
+	ProjectLayout.save_game_config(orig_gcfg)
+
 	bridge.queue_free()
 
 	# Restore clean files

@@ -13,7 +13,8 @@ var _status_label: Label = null
 
 func setup() -> void:
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	custom_minimum_size = Vector2(580.0, 440.0)
+	custom_minimum_size = Vector2(600.0, 440.0)
+	UITheme.style_panel(self, Color(0.36, 0.88, 0.94, 0.9))
 	_build_ui()
 	refresh_workspaces()
 

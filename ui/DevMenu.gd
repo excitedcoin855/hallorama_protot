@@ -13,12 +13,15 @@ var _status_label: Label = null
 var _entity_list_opt: OptionButton = null
 var _grid_snap_chk: CheckBox = null
 var _rot_spin: SpinBox = null
+var _search_edit: LineEdit = null
+var _prefab_edit: LineEdit = null
 var _camera_rig: CameraRig = null
 
 func setup(camera_rig: CameraRig) -> void:
 	_camera_rig = camera_rig
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	custom_minimum_size = Vector2(360.0, 0.0)
+	custom_minimum_size = Vector2(390.0, 0.0)
+	UITheme.style_panel(self, Color(0.22, 0.74, 0.96, 0.9))
 	_build_ui()
 	CommandBus.entity_spawned.connect(_on_entities_changed)
 	CommandBus.entity_deleted.connect(_on_entity_deleted)
@@ -32,8 +35,21 @@ func _build_ui() -> void:
 	add_child(vbox)
 
 	var title: Label = Label.new()
-	title.text = "F1 — Dev Menu (Spawner & NPCs)"
+	title.text = "F1 — Dev Menu (Spawner, Prefabs & Regions)"
 	vbox.add_child(title)
+
+	# Search / filter assets + rescan
+	var search_row: HBoxContainer = HBoxContainer.new()
+	_search_edit = LineEdit.new()
+	_search_edit.placeholder_text = "Filter models & prefabs..."
+	_search_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_search_edit.text_changed.connect(func(_t: String) -> void: refresh_assets())
+	search_row.add_child(_search_edit)
+	var btn_rescan_a: Button = Button.new()
+	btn_rescan_a.text = "Rescan"
+	btn_rescan_a.pressed.connect(refresh_assets)
+	search_row.add_child(btn_rescan_a)
+	vbox.add_child(search_row)
 
 	# Asset selector
 	var asset_row: HBoxContainer = HBoxContainer.new()
@@ -42,10 +58,9 @@ func _build_ui() -> void:
 	asset_row.add_child(asset_lbl)
 	_asset_opt = OptionButton.new()
 	_asset_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for model_name: String in AssetScanner.scan_models():
-		_asset_opt.add_item(model_name)
 	asset_row.add_child(_asset_opt)
 	vbox.add_child(asset_row)
+	refresh_assets()
 
 	# Mode buttons
 	var modes_row: HBoxContainer = HBoxContainer.new()
@@ -226,9 +241,45 @@ func _build_ui() -> void:
 	quick_row.add_child(btn_home)
 	vbox.add_child(quick_row)
 
+	var prefab_row: HBoxContainer = HBoxContainer.new()
+	_prefab_edit = LineEdit.new()
+	_prefab_edit.placeholder_text = "prefab name (saves selected)"
+	_prefab_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	prefab_row.add_child(_prefab_edit)
+	var btn_save_prefab: Button = Button.new()
+	btn_save_prefab.text = "Save Prefab"
+	btn_save_prefab.pressed.connect(func() -> void:
+		var eid: String = StateRegistry.selected_entity_id
+		if eid.is_empty() or not StateRegistry.has_entity(eid):
+			_status_label.text = "Select an entity first to save as prefab."
+			return
+		var pname: String = _prefab_edit.text.strip_edges()
+		if pname.is_empty():
+			pname = eid
+		var res: Dictionary = ProjectLayout.save_prefab(pname, StateRegistry.get_entity(eid))
+		if bool(res.get("ok", false)):
+			_status_label.text = "Saved prefab '%s' to state/prefabs/" % str(res.get("name", pname))
+			refresh_assets()
+	)
+	prefab_row.add_child(btn_save_prefab)
+	vbox.add_child(prefab_row)
+
 	_status_label = Label.new()
 	_status_label.text = "Ready."
 	vbox.add_child(_status_label)
+
+func refresh_assets() -> void:
+	if _asset_opt == null:
+		return
+	var filter_txt: String = _search_edit.text.strip_edges().to_lower() if _search_edit != null else ""
+	_asset_opt.clear()
+	for model_name: String in AssetScanner.scan_models():
+		if filter_txt.is_empty() or model_name.to_lower().contains(filter_txt):
+			_asset_opt.add_item(model_name)
+	for pf: String in ProjectLayout.list_prefabs():
+		var label: String = "prefab:" + pf
+		if filter_txt.is_empty() or label.to_lower().contains(filter_txt):
+			_asset_opt.add_item(label)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
@@ -269,7 +320,19 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 
 	match current_mode:
 		EditMode.SPAWN:
+			if _asset_opt.item_count == 0:
+				return
 			var model_name: String = _asset_opt.get_item_text(_asset_opt.selected)
+			if model_name.begins_with("prefab:"):
+				var pf_name: String = model_name.trim_prefix("prefab:")
+				var pf_data: Dictionary = ProjectLayout.load_prefab(pf_name)
+				if not pf_data.is_empty():
+					pf_data["action"] = "spawn_entity"
+					pf_data["pos"] = StateRegistry.vec3_to_arr(hit_pos)
+					pf_data["rot_y"] = _rot_spin.value if _rot_spin != null else 0.0
+					if CommandBus.execute(pf_data):
+						_status_label.text = "Spawned prefab '%s'" % pf_name
+				return
 			var cat: String = "building"
 			if model_name.contains("npc"):
 				cat = "character"

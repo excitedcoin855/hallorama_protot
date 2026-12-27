@@ -76,21 +76,24 @@ Register in `project.godot` under `[autoload]`:
 Valid `event_name` values: `"on_enter"`, `"on_hit"`, `"on_kill"`, `"on_anim_frame"`, `"on_mission_state"`.
 
 ## 5. Deterministic Boot Sequence
+0. Run `ProjectLayout.ensure_structure(true)` to guarantee every functional folder exists (`assets/*`, `state/*`, `cutscenes/`, `dialogues/`, `bridge/`, `exports/`), and hydrate `state/game_config.json`.
 1. Initialize Autoloads (`CommandBus`, `StateRegistry`, `EventBus`).
-2. Run `AssetScanner` over `assets/models/`, `assets/animations/`, `assets/audio/`, `assets/textures/`.
+2. Run `AssetScanner` over `assets/models/`, `assets/animations/`, `assets/audio/{sfx,music,dialogue}/`, `assets/textures/`.
 3. Hydrate `state/graphics.json` and `state/feel.json`; emit baseline presets.
 4. Hydrate `state/region.json` (or switchable presets in `state/regions/*.json`); spawn buildings, bases, fluid zones, and NPCs into `StateRegistry`.
 5. Hydrate `state/triggers.json` and `state/story_graph.json`; arm `TriggerEvaluator` and `StoryRunner`.
 6. Start `LLMBridge` polling `bridge/command_in.json` (optional WebSocket `127.0.0.1:8765`) and `NetSync` (optional ENet LAN Co-op `:24567`).
 
 ## 6. Hotkey Map
-- `F1`: Dev Menu (Spawner, **Grid Snap + `R` 45° Rotate**, Hostility, Movement Mode, Waypoints, Region Switcher, Snapshots)
+- `F1`: Dev Menu (Spawner, **Filter Search**, **Prefabs**, **Grid Snap + `R` 45° Rotate**, Hostility, Movement Mode, Waypoints, Region Switcher, Snapshots)
 - `F2`: Feel & Trigger Menu (Physics Sliders + Trigger Dropdown Table)
 - `F3`: Story Graph & Cinema Menu (`GraphEdit` + Validator + **Advance Story** + Cutscene Runner + Ghost Paths + Audio Hook)
 - `F4`: Graphics & Camera Menu (`PS2` / `High` / `Wireframe` + Shader Sliders + 1P/3P + Photo Mode)
 - `F5` / `F9`: Instant Region Snapshot Save / Reset (`state/region.json`)
 - `F6`: Command Console & Bridge Inspector (Live log, Undo, raw JSON dispatch, WebSocket toggle, **LAN Co-op Host/Join**, state export)
 - `F7`: **Collab & Workspaces Menu** (Save/load/diff/3-way merge JSON layers into `main`, Export AI Brief)
+- `F8`: **Files, Folder Importer & Game Setup** (`FileDialog` file/folder auto-routing import, **drag-and-drop**, folder browser, spawn preview, `state/game_config.json`)
+- `Tab`: Toggle clean **Play Mode** (hides editor HUD to test/record like a finished game)
 - `V`: Toggle `first_person` / `third_person` camera
 - `P`: Toggle Photo Mode (`freeze_and_orbit`, mouse wheel zoom)
 - `G`: Trigger Groundbreak radial shockwave

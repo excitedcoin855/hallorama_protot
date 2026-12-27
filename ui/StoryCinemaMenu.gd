@@ -18,6 +18,7 @@ func setup(cinema_runner: CinemaRunner, camera_rig: CameraRig) -> void:
 	_camera_rig = camera_rig
 	mouse_filter = Control.MOUSE_FILTER_STOP
 	custom_minimum_size = Vector2(920.0, 500.0)
+	UITheme.style_panel(self, Color(0.72, 0.45, 0.98, 0.9))
 	_build_ui()
 	_rebuild_graph()
 	_refresh_cinema_dropdowns()

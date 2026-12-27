@@ -33,16 +33,28 @@ static func scan_animations() -> Array[String]:
 	return out
 
 static func scan_audio() -> Array[String]:
-	return _list_with_exts(AUDIO_DIR, [".ogg", ".wav", ".mp3"])
+	var out: Array[String] = _list_with_exts(AUDIO_DIR, [".ogg", ".wav", ".mp3"])
+	for sub: String in ["sfx", "music", "dialogue"]:
+		var sub_dir: String = "%s/%s" % [AUDIO_DIR, sub]
+		for fname: String in _list_with_exts(sub_dir, [".ogg", ".wav", ".mp3"]):
+			out.append("%s/%s" % [sub, fname])
+	out.sort()
+	return out
 
 static func load_audio_stream(filename: String) -> AudioStream:
 	if filename.is_empty():
 		return null
-	var res_path: String = "%s/%s" % [AUDIO_DIR, filename]
-	if ResourceLoader.exists(res_path):
-		var res: Resource = ResourceLoader.load(res_path)
-		if res is AudioStream:
-			return res as AudioStream
+	var candidates: Array[String] = [
+		"%s/%s" % [AUDIO_DIR, filename],
+		"%s/sfx/%s" % [AUDIO_DIR, filename],
+		"%s/music/%s" % [AUDIO_DIR, filename],
+		"%s/dialogue/%s" % [AUDIO_DIR, filename],
+	]
+	for res_path: String in candidates:
+		if ResourceLoader.exists(res_path):
+			var res: Resource = ResourceLoader.load(res_path)
+			if res is AudioStream:
+				return res as AudioStream
 	return null
 
 static func scan_textures_high() -> Array[String]:

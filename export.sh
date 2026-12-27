@@ -27,7 +27,7 @@ TEMPLATE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/${VER_
 copy_sidecar() {
   local out_dir="$1"
   mkdir -p "$out_dir"
-  for d in state bridge cutscenes assets; do
+  for d in state bridge cutscenes dialogues assets; do
     rm -rf "$out_dir/$d"
     cp -r "$SCRIPT_DIR/$d" "$out_dir/$d"
   done
