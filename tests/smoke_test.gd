@@ -207,6 +207,58 @@ func _ready() -> void:
 	_assert(true, "WorldManager spawn_shockwave_ring executes cleanly")
 	wm_test.queue_free()
 
+	# 11. CollabStore: multi-person JSON workspace save, diff, conflict abort, keep_both merge
+	var orig_region_raw: String = _read_raw("res://state/region.json")
+	var orig_story_raw: String = _read_raw("res://state/story_graph.json")
+	var orig_collab_raw: String = _read_raw("res://bridge/collab_report.json")
+	var main_ent_backup: Dictionary = Persistence.load_region_snapshot(Persistence.REGION_PATH)
+	StateRegistry.entities.clear()
+	for e_item: Variant in (main_ent_backup.get("entities", []) as Array):
+		if e_item is Dictionary:
+			StateRegistry.set_entity(e_item as Dictionary)
+	StateRegistry.set_entity({"id": "alex_tower", "category": "building", "model": "primitive_building_box", "pos": [20.0, 0.0, 0.0]})
+	var sv_alex: Dictionary = CollabStore.save_workspace("_smoke_alex", "alex", "added tower")
+	_assert(bool(sv_alex.get("ok", false)), "CollabStore saves teammate workspace")
+	var diff_alex: Dictionary = CollabStore.diff_workspace_vs_main("_smoke_alex")
+	_assert((diff_alex.get("added", []) as Array).has("alex_tower"), "CollabStore diffs added entity cleanly")
+	var merge_ok: Dictionary = CollabStore.merge_workspace_into_main("_smoke_alex", "abort_on_conflict")
+	_assert(bool(merge_ok.get("merged", false)), "CollabStore auto-merges non-conflicting addition into main")
+
+	# Simulate conflict where both main and workspace changed guard_01 differently
+	var ws_conflict: Dictionary = CollabStore.load_workspace("_smoke_alex")
+	ws_conflict["base_entities"] = {}
+	var c_ents: Array = ws_conflict.get("entities", [])
+	for ci: int in range(c_ents.size()):
+		if c_ents[ci] is Dictionary and str((c_ents[ci] as Dictionary).get("id", "")) == "guard_01":
+			(c_ents[ci] as Dictionary)["pos"] = [99.0, 0.0, 99.0]
+	ws_conflict["entities"] = c_ents
+	Persistence.write_json_atomic(CollabStore.workspace_path("_smoke_conflict"), ws_conflict)
+	var aborted: Dictionary = CollabStore.merge_workspace_into_main("_smoke_conflict", "abort_on_conflict")
+	_assert(not bool(aborted.get("merged", true)), "CollabStore abort_on_conflict pauses safely on conflict")
+	var merged_kb: Dictionary = CollabStore.merge_workspace_into_main("_smoke_conflict", "keep_both")
+	_assert(bool(merged_kb.get("merged", false)) and (merged_kb.get("renamed_conflicts", []) as Array).size() > 0, "CollabStore keep_both preserves both conflicting versions")
+
+	# Clean up smoke workspaces and pre-merge backups
+	CollabStore.delete_workspace("_smoke_alex")
+	CollabStore.delete_workspace("_smoke_conflict")
+	var snap_abs: String = ProjectSettings.globalize_path(Persistence.SNAPSHOTS_DIR)
+	var sdir: DirAccess = DirAccess.open(snap_abs)
+	if sdir != null:
+		sdir.list_dir_begin()
+		var sf: String = sdir.get_next()
+		while not sf.is_empty():
+			if sf.begins_with("pre_merge__smoke_"):
+				DirAccess.remove_absolute("%s/%s" % [snap_abs, sf])
+			sf = sdir.get_next()
+		sdir.list_dir_end()
+
+	if not orig_region_raw.is_empty():
+		_write_raw("res://state/region.json", orig_region_raw)
+	if not orig_story_raw.is_empty():
+		_write_raw("res://state/story_graph.json", orig_story_raw)
+	if not orig_collab_raw.is_empty():
+		_write_raw("res://bridge/collab_report.json", orig_collab_raw)
+
 	bridge.queue_free()
 
 	# Restore clean files

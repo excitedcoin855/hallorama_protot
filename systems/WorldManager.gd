@@ -33,6 +33,9 @@ func setup(player_ref: Node3D, graphics: GraphicsManager, trigger_eval: TriggerE
 	CommandBus.entity_teleported.connect(_on_entity_teleported)
 	CommandBus.photo_mode_changed.connect(_on_photo_mode_changed)
 	CommandBus.region_changed.connect(_on_region_changed)
+	CommandBus.workspace_save_requested.connect(_on_workspace_save_requested)
+	CommandBus.workspace_load_requested.connect(_on_workspace_load_requested)
+	CommandBus.workspace_merge_requested.connect(_on_workspace_merge_requested)
 
 func _process(delta: float) -> void:
 	# Track F1 selected entity ring
@@ -190,6 +193,34 @@ func _apply_region_dict(data: Dictionary) -> void:
 	if _trigger_eval != null:
 		_trigger_eval.reset_once_flags()
 	rebuild_from_registry()
+
+func _on_workspace_save_requested(ws_name: String, author: String, note: String) -> void:
+	CollabStore.save_workspace(ws_name, author, note)
+
+func _on_workspace_load_requested(ws_name: String) -> void:
+	var ws: Dictionary = CollabStore.load_workspace(ws_name)
+	if ws.is_empty():
+		push_warning("WorldManager: workspace '%s' not found" % ws_name)
+		return
+	_apply_region_dict(ws)
+	if ws.has("feel") and ws["feel"] is Dictionary:
+		StateRegistry.feel = (ws["feel"] as Dictionary).duplicate(true)
+		CommandBus.feel_updated.emit(StateRegistry.feel.duplicate(true))
+	if ws.has("triggers") and ws["triggers"] is Array:
+		var loaded_trigs: Array[Dictionary] = []
+		for t: Variant in (ws["triggers"] as Array):
+			if t is Dictionary:
+				loaded_trigs.append((t as Dictionary).duplicate(true))
+		StateRegistry.triggers = loaded_trigs
+	if ws.has("story_graph") and ws["story_graph"] is Dictionary:
+		StateRegistry.story_graph = (ws["story_graph"] as Dictionary).duplicate(true)
+
+func _on_workspace_merge_requested(ws_name: String, strategy: String) -> void:
+	var report: Dictionary = CollabStore.merge_workspace_into_main(ws_name, strategy)
+	if bool(report.get("merged", false)):
+		_on_snapshot_loaded(Persistence.REGION_PATH)
+		StateRegistry.triggers = Persistence.load_triggers()
+		StateRegistry.story_graph = Persistence.load_story_graph()
 
 func _on_entity_teleported(entity_id: String, pos_arr: Array) -> void:
 	var target_pos: Vector3 = StateRegistry.arr_to_vec3(pos_arr)

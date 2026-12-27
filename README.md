@@ -42,6 +42,26 @@ Run the automated headless verification suite (JSON check + import/parse + shade
 | `F3` | Story Graph & Cinema | `GraphEdit` node linker (cycles allowed), Dry-Run Validator (orphans, dead links, missing cutscenes/actors, zero-delay loops), **Advance Story** live runner, camera capture, scrubber, 3D ghost paths, `"audio"` track playback, hot-reload |
 | `F4` | Graphics & Camera | Live **`PS2`** (vertex snapping, nearest-neighbor, color banding) / **`HIGH`** / **`WIREFRAME`** shader swapper + 1P/3P & Photo Mode buttons |
 | `F6` | Command Console & WS | Live command history, Undo, raw JSON command execution, `StateRegistry` snapshot inspector, optional WebSocket bridge (`ws://127.0.0.1:8765`), and **LAN Co-op (`ENetMultiplayerPeer` `:24567`)** |
+| `F7` | **Collab & Workspaces** | Store separate work layers in `state/workspaces/*.json`, diff vs `main`, 3-way merge (`abort_on_conflict`, `keep_both`, `theirs`, `ours`), and **Export AI Brief** (`bridge/collab_report.json`) |
+
+## Multi-Person & AI Collaboration (`./collab.sh` + `F7`)
+
+### 1. Git Branch / Worktree Workflow (for Code & Team Repos)
+```bash
+./collab.sh start alex-castle              # creates isolated branch work/alex-castle
+./collab.sh start ai-shaders --worktree    # optional separate folder for parallel AI agents
+./collab.sh save "add castle gate"         # runs ./verify.sh, commits & pushes your branch
+./collab.sh sync                           # pulls latest main into your branch safely
+./collab.sh merge alex-castle              # merges into main (--no-ff), verifies, auto-rollbacks on fail
+./collab.sh done alex-castle               # removes merged branch / worktree
+./collab.sh json-status                    # machine-readable JSON status for AI agents
+```
+
+### 2. In-Engine Work Layers (`F7` — no Git needed for designers)
+- Save your current world/triggers/story state as a named layer (`state/workspaces/<name>.json`).
+- Load any teammate's layer to inspect without touching `main` (`state/region.json`).
+- Click **`Diff vs Main`** to see added, modified, deleted, and conflicting entity IDs.
+- Click **`Merge into Main`** (default `keep_both` never loses data; writes a safety backup to `state/snapshots/pre_merge_*.json` and report to `bridge/collab_report.json`).
 
 ## Asset Drop-In (Zero Editor Re-Import)
 

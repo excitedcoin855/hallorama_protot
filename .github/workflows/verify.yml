@@ -1,0 +1,33 @@
+name: Hallorama JSON & Shell Verify
+
+on:
+  push:
+    branches: [ main, "work/**" ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install jq
+        run: sudo apt-get update && sudo apt-get install -y jq
+
+      - name: Validate JSON files
+        run: |
+          shopt -s nullglob
+          COUNT=0
+          for f in state/*.json state/regions/*.json state/workspaces/*.json bridge/*.json cutscenes/*.json; do
+            jq empty "$f"
+            echo "OK: $f"
+            COUNT=$((COUNT + 1))
+          done
+          echo "Validated $COUNT JSON files."
+
+      - name: Check shell scripts syntax
+        run: |
+          bash -n verify.sh
+          bash -n run.sh
+          bash -n collab.sh

@@ -8,14 +8,14 @@ var _status_hud: Label = null
 var _crosshair: ColorRect = null
 var _hud_timer: float = 0.0
 
-func setup(dev_menu: DevMenu, feel_menu: FeelTriggerMenu, story_menu: StoryCinemaMenu, gfx_menu: GraphicsMenu, console_menu: CommandConsole) -> void:
+func setup(dev_menu: DevMenu, feel_menu: FeelTriggerMenu, story_menu: StoryCinemaMenu, gfx_menu: GraphicsMenu, console_menu: CommandConsole, collab_menu: CollabMenu = null) -> void:
 	layer = 10
 
 	var hud_bar: PanelContainer = PanelContainer.new()
 	hud_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	hud_bar.position = Vector2(12.0, 12.0)
 	_hud_label = Label.new()
-	_hud_label.text = "HALLORAMA PROTOT | [F1] Dev/Regions  [F2] Feel/Triggers  [F3] Story/Cinema  [F4] Graphics/Cam  [F5/F9] Save/Reset  [F6] Console/WS  [V] 1P/3P  [P] Photo  [G] Groundbreak"
+	_hud_label.text = "HALLORAMA | [F1] Dev  [F2] Feel  [F3] Story  [F4] Gfx/Cam  [F5/F9] Save/Reset  [F6] Console/WS  [F7] Collab  [V] 1P/3P  [P] Photo  [G] Slam"
 	hud_bar.add_child(_hud_label)
 	add_child(hud_bar)
 
@@ -52,6 +52,8 @@ func setup(dev_menu: DevMenu, feel_menu: FeelTriggerMenu, story_menu: StoryCinem
 	_register_panel("F3", story_menu)
 	_register_panel("F4", gfx_menu)
 	_register_panel("F6", console_menu)
+	if collab_menu != null:
+		_register_panel("F7", collab_menu)
 	_update_mouse_mode()
 	_refresh_status_hud()
 
@@ -145,6 +147,8 @@ func _unhandled_input(event: InputEvent) -> void:
 			CommandBus.execute({"action": "save_snapshot", "path": Persistence.REGION_PATH})
 		KEY_F6:
 			toggle_panel("F6")
+		KEY_F7:
+			toggle_panel("F7")
 		KEY_F9:
 			CommandBus.execute({"action": "load_snapshot", "path": Persistence.REGION_PATH})
 		KEY_V:

@@ -61,9 +61,12 @@ Register in `project.godot` under `[autoload]`:
 - `signal coop_host_requested(port: int)`
 - `signal coop_join_requested(host: String, port: int)`
 - `signal coop_stop_requested()`
+- `signal workspace_save_requested(ws_name: String, author: String, note: String)`
+- `signal workspace_load_requested(ws_name: String)`
+- `signal workspace_merge_requested(ws_name: String, strategy: String)`
 
 ### `CommandBus.execute(cmd: Dictionary) -> bool` Valid Verbs
-`spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `add_trigger`, `toggle_trigger`, `remove_trigger`, `add_story_node`, `link_story_nodes`, `play_cutscene`, `save_snapshot`, `load_snapshot`, `teleport_entity`, `set_camera_mode`, `set_photo_mode`, `set_bridge_ws`, `load_region`, `trigger_groundbreak`, `advance_story`, `host_coop`, `join_coop`, `stop_coop`, `undo`.
+`spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `add_trigger`, `toggle_trigger`, `remove_trigger`, `add_story_node`, `link_story_nodes`, `play_cutscene`, `save_snapshot`, `load_snapshot`, `teleport_entity`, `set_camera_mode`, `set_photo_mode`, `set_bridge_ws`, `load_region`, `trigger_groundbreak`, `advance_story`, `host_coop`, `join_coop`, `stop_coop`, `save_workspace`, `load_workspace`, `merge_workspace`, `undo`.
 - Deduplicate non-empty `cmd_id` values via a bounded ring buffer (`MAX_SEEN_IDS = 512`).
 - Record every executed command in a bounded history log (`MAX_HISTORY = 256`) and maintain undo entries for `spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `teleport_entity`, `set_camera_mode`, and `set_photo_mode`.
 - Log unknown verbs via `push_warning()` and return `false` without crashing.
@@ -87,6 +90,7 @@ Valid `event_name` values: `"on_enter"`, `"on_hit"`, `"on_kill"`, `"on_anim_fram
 - `F4`: Graphics & Camera Menu (`PS2` / `High` / `Wireframe` + Shader Sliders + 1P/3P + Photo Mode)
 - `F5` / `F9`: Instant Region Snapshot Save / Reset (`state/region.json`)
 - `F6`: Command Console & Bridge Inspector (Live log, Undo, raw JSON dispatch, WebSocket toggle, **LAN Co-op Host/Join**, state export)
+- `F7`: **Collab & Workspaces Menu** (Save/load/diff/3-way merge JSON layers into `main`, Export AI Brief)
 - `V`: Toggle `first_person` / `third_person` camera
 - `P`: Toggle Photo Mode (`freeze_and_orbit`, mouse wheel zoom)
 - `G`: Trigger Groundbreak radial shockwave

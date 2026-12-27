@@ -107,10 +107,13 @@ func _ready() -> void:
 	var console_menu: CommandConsole = CommandConsole.new()
 	console_menu.setup()
 
+	var collab_menu: CollabMenu = CollabMenu.new()
+	collab_menu.setup()
+
 	_menu_router = MenuRouter.new()
 	_menu_router.name = "MenuRouter"
 	add_child(_menu_router)
-	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu)
+	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu)
 
 	# Step 6: Start LLMBridge & NetSync (LAN Co-op replication hook)
 	_llm_bridge = LLMBridge.new()

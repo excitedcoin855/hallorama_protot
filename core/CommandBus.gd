@@ -27,6 +27,9 @@ signal story_advance_requested(target_node_id: String)
 signal coop_host_requested(port: int)
 signal coop_join_requested(host: String, port: int)
 signal coop_stop_requested()
+signal workspace_save_requested(ws_name: String, author: String, note: String)
+signal workspace_load_requested(ws_name: String)
+signal workspace_merge_requested(ws_name: String, strategy: String)
 
 const VALID_HOSTILITY: Array[String] = ["hostile", "neutral", "friendly", "attracted"]
 const VALID_MOVEMENT_MODES: Array[String] = ["static", "guard_look", "patrol", "follow"]
@@ -106,6 +109,12 @@ func execute(cmd: Dictionary) -> bool:
 			ok = _cmd_join_coop(cmd)
 		"stop_coop":
 			ok = _cmd_stop_coop(cmd)
+		"save_workspace":
+			ok = _cmd_save_workspace(cmd)
+		"load_workspace":
+			ok = _cmd_load_workspace(cmd)
+		"merge_workspace":
+			ok = _cmd_merge_workspace(cmd)
 		"undo":
 			ok = undo_last()
 			return ok
@@ -428,4 +437,30 @@ func _cmd_join_coop(cmd: Dictionary) -> bool:
 
 func _cmd_stop_coop(_cmd: Dictionary) -> bool:
 	coop_stop_requested.emit()
+	return true
+
+func _cmd_save_workspace(cmd: Dictionary) -> bool:
+	var ws_name: String = str(cmd.get("name", cmd.get("workspace", "")))
+	if ws_name.strip_edges().is_empty():
+		return false
+	var author: String = str(cmd.get("author", "local"))
+	var note: String = str(cmd.get("note", ""))
+	workspace_save_requested.emit(ws_name, author, note)
+	return true
+
+func _cmd_load_workspace(cmd: Dictionary) -> bool:
+	var ws_name: String = str(cmd.get("name", cmd.get("workspace", "")))
+	if ws_name.strip_edges().is_empty():
+		return false
+	workspace_load_requested.emit(ws_name)
+	return true
+
+func _cmd_merge_workspace(cmd: Dictionary) -> bool:
+	var ws_name: String = str(cmd.get("name", cmd.get("workspace", "")))
+	if ws_name.strip_edges().is_empty():
+		return false
+	var strategy: String = str(cmd.get("strategy", "abort_on_conflict"))
+	if strategy != "abort_on_conflict" and strategy != "theirs" and strategy != "ours" and strategy != "keep_both":
+		strategy = "abort_on_conflict"
+	workspace_merge_requested.emit(ws_name, strategy)
 	return true
