@@ -21,6 +21,8 @@ signal entity_teleported(entity_id: String, pos: Array)
 signal camera_mode_changed(mode: String)
 signal photo_mode_changed(enabled: bool)
 signal bridge_ws_toggled(enabled: bool, port: int)
+signal region_changed(region_id: String)
+signal groundbreak_requested(pos: Array, radius: float, force: float)
 
 const VALID_HOSTILITY: Array[String] = ["hostile", "neutral", "friendly", "attracted"]
 const VALID_MOVEMENT_MODES: Array[String] = ["static", "guard_look", "patrol", "follow"]
@@ -88,6 +90,10 @@ func execute(cmd: Dictionary) -> bool:
 			ok = _cmd_set_photo_mode(cmd)
 		"set_bridge_ws":
 			ok = _cmd_set_bridge_ws(cmd)
+		"load_region":
+			ok = _cmd_load_region(cmd)
+		"trigger_groundbreak":
+			ok = _cmd_trigger_groundbreak(cmd)
 		"undo":
 			ok = undo_last()
 			return ok
@@ -373,4 +379,19 @@ func _cmd_set_bridge_ws(cmd: Dictionary) -> bool:
 	var enabled: bool = bool(cmd.get("enabled", true))
 	var port: int = clampi(int(cmd.get("port", 8765)), 1024, 65535)
 	bridge_ws_toggled.emit(enabled, port)
+	return true
+
+func _cmd_load_region(cmd: Dictionary) -> bool:
+	var rid: String = str(cmd.get("region_id", cmd.get("id", "")))
+	if rid.is_empty():
+		return false
+	region_changed.emit(rid)
+	return true
+
+func _cmd_trigger_groundbreak(cmd: Dictionary) -> bool:
+	var pos_raw: Variant = cmd.get("pos", StateRegistry.player_telemetry.get("pos", [0.0, 0.0, 0.0]))
+	var pos_arr: Array = pos_raw as Array if pos_raw is Array else [0.0, 0.0, 0.0]
+	var radius: float = clampf(float(cmd.get("radius", 8.0)), 1.0, 40.0)
+	var force: float = clampf(float(cmd.get("force", 20.0)), 1.0, 80.0)
+	groundbreak_requested.emit(pos_arr, radius, force)
 	return true

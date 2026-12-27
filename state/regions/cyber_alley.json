@@ -1,0 +1,16 @@
+{
+	"region_id": "cyber_alley",
+	"mood": {
+		"light_color": [0.68, 0.88, 1.0],
+		"light_energy": 0.85
+	},
+	"entities": [
+		{ "id": "block_l1", "category": "building", "model": "primitive_building_box", "pos": [-9.0, 0.0, -6.0], "rot_y": 0.0, "scale": [5.0, 10.0, 8.0] },
+		{ "id": "block_r1", "category": "building", "model": "primitive_building_box", "pos": [9.0, 0.0, -6.0], "rot_y": 0.0, "scale": [5.0, 12.0, 8.0] },
+		{ "id": "block_l2", "category": "building", "model": "primitive_building_box", "pos": [-9.0, 0.0, -18.0], "rot_y": 0.0, "scale": [6.0, 14.0, 7.0] },
+		{ "id": "block_r2", "category": "building", "model": "primitive_building_box", "pos": [9.0, 0.0, -18.0], "rot_y": 0.0, "scale": [6.0, 9.0, 7.0] },
+		{ "id": "rain_basin", "category": "fluid", "model": "primitive_fluid_zone", "pos": [0.0, 0.0, -12.0], "rot_y": 0.0, "scale": [6.0, 1.2, 6.0], "fluid_density": 0.9, "drag_coeff": 1.1 },
+		{ "id": "drone_01", "category": "character", "model": "primitive_npc_capsule", "pos": [0.0, 0.0, -4.0], "rot_y": 90.0, "hostility": "neutral", "movement_mode": "patrol", "hp": 60.0, "max_hp": 60.0, "waypoints": [[-4.0, 0.0, -4.0], [4.0, 0.0, -4.0], [4.0, 0.0, -20.0], [-4.0, 0.0, -20.0]] },
+		{ "id": "enforcer_01", "category": "character", "model": "primitive_npc_capsule", "pos": [2.5, 0.0, -16.0], "rot_y": 0.0, "hostility": "hostile", "movement_mode": "guard_look", "hp": 110.0, "max_hp": 110.0, "waypoints": [] }
+	]
+}

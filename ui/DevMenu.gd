@@ -129,6 +129,28 @@ func _build_ui() -> void:
 
 	vbox.add_child(HSeparator.new())
 
+	# Region / Biome preset switcher
+	var reg_row: HBoxContainer = HBoxContainer.new()
+	var reg_lbl: Label = Label.new()
+	reg_lbl.text = "Region:"
+	reg_row.add_child(reg_lbl)
+	var reg_opt: OptionButton = OptionButton.new()
+	reg_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for rid: String in Persistence.list_regions():
+		reg_opt.add_item(rid)
+	reg_row.add_child(reg_opt)
+	var btn_load_reg: Button = Button.new()
+	btn_load_reg.text = "Load"
+	btn_load_reg.pressed.connect(func() -> void:
+		if reg_opt.item_count > 0:
+			var chosen: String = reg_opt.get_item_text(reg_opt.selected)
+			CommandBus.execute({"action": "load_region", "region_id": chosen})
+			_status_label.text = "Loaded region: %s" % chosen
+			refresh_entities()
+	)
+	reg_row.add_child(btn_load_reg)
+	vbox.add_child(reg_row)
+
 	# Snapshot buttons
 	var snap_row: HBoxContainer = HBoxContainer.new()
 	var btn_save: Button = Button.new()

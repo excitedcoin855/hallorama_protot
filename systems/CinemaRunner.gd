@@ -20,6 +20,7 @@ var _cutscene_mtimes: Dictionary = {}
 var _ghost_mesh_inst: MeshInstance3D = null
 var _ghost_mesh: ImmediateMesh = null
 var _ghost_mat: StandardMaterial3D = null
+var _audio_player: AudioStreamPlayer = null
 
 func setup(camera_rig: CameraRig, world_manager: WorldManager, player_ref: PlayerController) -> void:
 	_camera_rig = camera_rig
@@ -34,6 +35,10 @@ func setup(camera_rig: CameraRig, world_manager: WorldManager, player_ref: Playe
 	_ghost_mat.vertex_color_use_as_albedo = true
 	_ghost_mesh_inst.material_override = _ghost_mat
 	add_child(_ghost_mesh_inst)
+
+	_audio_player = AudioStreamPlayer.new()
+	_audio_player.name = "CinemaAudio"
+	add_child(_audio_player)
 
 	CommandBus.cutscene_requested.connect(play_cutscene)
 	_scan_mtimes()
@@ -91,6 +96,8 @@ func stop_cutscene() -> void:
 		_player_ref.set_frozen(false)
 	if _world_manager != null:
 		_world_manager.set_all_npcs_frozen(false)
+	if _audio_player != null and _audio_player.playing:
+		_audio_player.stop()
 	playback_updated.emit(current_time, duration, playing)
 
 func scrub_to(t: float) -> void:
@@ -147,7 +154,15 @@ func _evaluate_at_time(t: float, fire_events: bool) -> void:
 				var cmd_raw: Variant = tr.get("command", {})
 				if cmd_raw is Dictionary:
 					CommandBus.execute((cmd_raw as Dictionary).duplicate(true))
-		# Reserved Phase 2 hook: "audio" track type
+		elif t_type == "audio" and t >= t_start and fire_events:
+			var akey: String = "audio_%d" % i
+			if not _fired_events.has(akey) and _audio_player != null:
+				_fired_events[akey] = true
+				var stream: AudioStream = AssetScanner.load_audio_stream(str(tr.get("file", "")))
+				if stream != null and DisplayServer.get_name() != "headless":
+					_audio_player.stream = stream
+					_audio_player.volume_db = float(tr.get("volume_db", 0.0))
+					_audio_player.play()
 
 	if not cam_applied and _camera_rig != null and playing:
 		_camera_rig.set_cinema_override(false)

@@ -1,0 +1,18 @@
+{
+	"region_id": "castle_keep",
+	"mood": {
+		"light_color": [1.0, 0.82, 0.62],
+		"light_energy": 1.0
+	},
+	"entities": [
+		{ "id": "wall_north", "category": "building", "model": "primitive_building_box", "pos": [0.0, 0.0, -16.0], "rot_y": 0.0, "scale": [26.0, 5.5, 2.0] },
+		{ "id": "wall_west", "category": "building", "model": "primitive_building_box", "pos": [-13.0, 0.0, -6.0], "rot_y": 0.0, "scale": [2.0, 5.0, 20.0] },
+		{ "id": "wall_east", "category": "building", "model": "primitive_building_box", "pos": [13.0, 0.0, -6.0], "rot_y": 0.0, "scale": [2.0, 5.0, 20.0] },
+		{ "id": "keep_tower_l", "category": "building", "model": "primitive_building_box", "pos": [-12.0, 0.0, -15.0], "rot_y": 0.0, "scale": [4.5, 9.0, 4.5] },
+		{ "id": "keep_tower_r", "category": "building", "model": "primitive_building_box", "pos": [12.0, 0.0, -15.0], "rot_y": 0.0, "scale": [4.5, 9.0, 4.5] },
+		{ "id": "moat_01", "category": "fluid", "model": "primitive_fluid_zone", "pos": [0.0, 0.0, 12.0], "rot_y": 0.0, "scale": [24.0, 1.8, 5.0], "fluid_density": 1.1, "drag_coeff": 1.5 },
+		{ "id": "knight_ally", "category": "character", "model": "primitive_npc_capsule", "pos": [-3.0, 0.0, -2.0], "rot_y": 0.0, "hostility": "friendly", "movement_mode": "follow", "hp": 140.0, "max_hp": 140.0, "waypoints": [] },
+		{ "id": "raider_01", "category": "character", "model": "primitive_npc_capsule", "pos": [6.0, 0.0, -8.0], "rot_y": 180.0, "hostility": "hostile", "movement_mode": "patrol", "hp": 80.0, "max_hp": 80.0, "waypoints": [[6.0, 0.0, -8.0], [-6.0, 0.0, -8.0]] },
+		{ "id": "raider_02", "category": "character", "model": "primitive_npc_capsule", "pos": [8.0, 0.0, -11.0], "rot_y": 180.0, "hostility": "neutral", "movement_mode": "guard_look", "hp": 80.0, "max_hp": 80.0, "waypoints": [] }
+	]
+}

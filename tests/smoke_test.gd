@@ -150,6 +150,25 @@ func _ready() -> void:
 	bridge.stop_ws_server()
 	_assert(not bridge.ws_enabled, "LLMBridge WebSocket server stops cleanly")
 
+	# 8. Phase 3: multi-region presets, load_region, groundbreak, audio scan, NPC HP/on_kill
+	var regions: Array[String] = Persistence.list_regions()
+	_assert(regions.has("sandbox_01") and regions.has("castle_keep") and regions.has("cyber_alley"), "Multi-region presets discovered")
+	var castle: Dictionary = Persistence.load_region_by_id("castle_keep")
+	_assert(str(castle.get("region_id", "")) == "castle_keep" and (castle.get("entities", []) as Array).size() >= 5, "castle_keep region loads cleanly")
+	var ok_reg: bool = CommandBus.execute({"action": "load_region", "region_id": "cyber_alley"})
+	_assert(ok_reg, "CommandBus load_region dispatches")
+	var ok_gb: bool = CommandBus.execute({"action": "trigger_groundbreak", "pos": [0.0, 0.0, 0.0], "radius": 9.0, "force": 22.0})
+	_assert(ok_gb, "CommandBus trigger_groundbreak dispatches")
+	var _audio_files: Array[String] = AssetScanner.scan_audio()
+	_assert(_audio_files is Array, "AssetScanner scan_audio runs safely on empty folder")
+
+	var kill_npc: NPCEntity = NPCEntity.new()
+	add_child(kill_npc)
+	kill_npc.setup({"id": "smoke_target", "hp": 20.0, "max_hp": 20.0}, null, null)
+	var killed: bool = kill_npc.take_damage(25.0, "player")
+	_assert(killed and kill_npc.defeated, "NPCEntity take_damage triggers defeated/on_kill")
+	kill_npc.queue_free()
+
 	bridge.queue_free()
 
 	# Restore clean files

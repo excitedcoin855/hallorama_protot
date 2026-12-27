@@ -1,9 +1,9 @@
 class_name ImpactSystem
 extends Node
 
-# Phase 2 Extension Flags
+# Phase 2/3 Extension Flags
 var allow_parry: bool = true
-var allow_groundbreak: bool = false
+var allow_groundbreak: bool = true
 var gore_enabled: bool = false
 
 var hitstop_ms: float = 55.0
@@ -22,6 +22,7 @@ func setup(camera_rig: CameraRig, world_manager: Node) -> void:
 
 func _ready() -> void:
 	CommandBus.feel_updated.connect(_apply_feel)
+	CommandBus.groundbreak_requested.connect(_on_groundbreak_requested)
 	EventBus.gameplay_event.connect(_on_gameplay_event)
 
 func _process(_delta: float) -> void:
@@ -39,12 +40,21 @@ func _apply_feel(params: Dictionary) -> void:
 	knockback = clampf(float(params.get("knockback", knockback)), 0.0, 40.0)
 	ragdoll_blend = clampf(float(params.get("ragdoll_blend", ragdoll_blend)), 0.0, 1.0)
 
-func _on_gameplay_event(event_name: String, _source_id: String, target_id: String, payload: Dictionary) -> void:
+func _on_gameplay_event(event_name: String, source_id: String, target_id: String, payload: Dictionary) -> void:
 	if event_name != "on_hit":
 		return
-	trigger_impact(target_id, payload)
+	trigger_impact(target_id, payload, source_id)
 
-func trigger_impact(target_id: String, payload: Dictionary) -> void:
+func _on_groundbreak_requested(pos_arr: Array, radius: float, force: float) -> void:
+	if not allow_groundbreak:
+		return
+	var center: Vector3 = StateRegistry.arr_to_vec3(pos_arr)
+	if _camera_rig != null:
+		_camera_rig.apply_punch(Vector3.DOWN, 0.95)
+	if _world_manager != null and _world_manager.has_method("apply_radial_impulse"):
+		_world_manager.call("apply_radial_impulse", center, radius, force)
+
+func trigger_impact(target_id: String, payload: Dictionary, source_id: String = "player") -> void:
 	# Stage 1: Vector Capture
 	var raw_vec: Variant = payload.get("vector", [0.0, 0.0, -1.0])
 	var impact_vec: Vector3 = StateRegistry.arr_to_vec3(raw_vec, Vector3.FORWARD)
@@ -64,8 +74,11 @@ func trigger_impact(target_id: String, payload: Dictionary) -> void:
 	if _camera_rig != null:
 		_camera_rig.apply_punch(-impact_vec, clampf(force_mag * 0.12 * parry_mult, 0.15, 1.1))
 
-	# Stage 4: Physical Recoil
+	# Stage 4: Physical Recoil + Damage
 	if _world_manager != null and _world_manager.has_method("apply_knockback"):
 		var impulse: Vector3 = impact_vec * knockback * clampf(force_mag * 0.25, 0.4, 2.0) * parry_mult
 		impulse.y = maxf(impulse.y, 2.5)
 		_world_manager.call("apply_knockback", target_id, impulse, ragdoll_blend)
+	if _world_manager != null and _world_manager.has_method("apply_damage"):
+		var dmg: float = force_mag * 4.0 * parry_mult
+		_world_manager.call("apply_damage", target_id, dmg, source_id)

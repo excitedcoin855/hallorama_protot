@@ -7,6 +7,7 @@ const GRAPHICS_PATH: String = "res://state/graphics.json"
 const TRIGGERS_PATH: String = "res://state/triggers.json"
 const STORY_GRAPH_PATH: String = "res://state/story_graph.json"
 const CUTSCENES_DIR: String = "res://cutscenes"
+const REGIONS_DIR: String = "res://state/regions"
 const SNAPSHOTS_DIR: String = "res://state/snapshots"
 const STATE_OUT_PATH: String = "res://bridge/state_out.json"
 
@@ -65,6 +66,30 @@ static func load_region_snapshot(path: String = REGION_PATH) -> Dictionary:
 	if data is Dictionary:
 		return data as Dictionary
 	return {"region_id": "sandbox_01", "entities": []}
+
+static func list_regions() -> Array[String]:
+	var out: Array[String] = []
+	var abs_dir: String = ProjectSettings.globalize_path(REGIONS_DIR)
+	var dir: DirAccess = DirAccess.open(abs_dir)
+	if dir == null:
+		return out
+	dir.list_dir_begin()
+	var fname: String = dir.get_next()
+	while not fname.is_empty():
+		if not dir.current_is_dir() and fname.ends_with(".json"):
+			out.append(fname.trim_suffix(".json"))
+		fname = dir.get_next()
+	dir.list_dir_end()
+	out.sort()
+	return out
+
+static func load_region_by_id(region_id: String) -> Dictionary:
+	var fname: String = region_id if region_id.ends_with(".json") else region_id + ".json"
+	var path: String = "%s/%s" % [REGIONS_DIR, fname]
+	var data: Variant = read_json_safe(path, {})
+	if data is Dictionary:
+		return data as Dictionary
+	return {}
 
 static func save_feel() -> bool:
 	return write_json_atomic(FEEL_PATH, StateRegistry.feel)

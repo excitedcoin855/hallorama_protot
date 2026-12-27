@@ -4,6 +4,9 @@ extends CharacterBody3D
 var entity_id: String = ""
 var hostility: String = "neutral"
 var movement_mode: String = "static"
+var hp: float = 100.0
+var max_hp: float = 100.0
+var defeated: bool = false
 var waypoints: Array[Vector3] = []
 var current_waypoint_idx: int = 0
 var move_speed: float = 3.8
@@ -23,6 +26,9 @@ func setup(data: Dictionary, player_ref: Node3D, swappable_mat: Material) -> voi
 	entity_id = str(data.get("id", "npc_01"))
 	hostility = str(data.get("hostility", "neutral"))
 	movement_mode = str(data.get("movement_mode", "static"))
+	max_hp = maxf(float(data.get("max_hp", 100.0)), 1.0)
+	hp = clampf(float(data.get("hp", max_hp)), 0.0, max_hp)
+	defeated = (hp <= 0.0)
 	_player_ref = player_ref
 	set_meta("entity_id", entity_id)
 	collision_layer = 1
@@ -75,6 +81,22 @@ func set_frozen(active: bool) -> void:
 
 func apply_knockback(impulse: Vector3) -> void:
 	_knockback_vel += impulse
+
+func take_damage(amount: float, source_id: String = "player") -> bool:
+	if defeated or amount <= 0.0:
+		return false
+	hp = maxf(0.0, hp - amount)
+	if StateRegistry.has_entity(entity_id):
+		(StateRegistry.entities[entity_id] as Dictionary)["hp"] = hp
+	if hp <= 0.0:
+		defeated = true
+		frozen = true
+		if _mesh_instance != null:
+			_mesh_instance.rotation_degrees.z = 90.0
+			_mesh_instance.position.y = 0.35
+		EventBus.emit_event("on_kill", source_id, entity_id, {"final_damage": amount})
+		return true
+	return false
 
 func play_clip(clip_name: String, speed: float = 1.0) -> void:
 	active_clip = clip_name

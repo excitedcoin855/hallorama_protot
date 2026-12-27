@@ -1,0 +1,66 @@
+# Hallorama Protot
+
+A deterministic, command-driven **3D sandbox meta-engine** built on **Godot 4.x (GDScript only, offline-first, native Linux/CachyOS)**.
+
+Every world entity, physics parameter, visual preset, trigger rule, region biome, and cutscene timeline lives in plain-text JSON and auto-scanned asset folders — so human menus (`F1`–`F6`) and local LLMs operate the exact same runtime state through `CommandBus.execute()`.
+
+## Quick Start
+
+Requires **Godot 4.x** (tested on **4.8-stable**) and `jq`.
+
+```bash
+git clone https://github.com/excitedcoin855/hallorama_protot.git
+cd hallorama_protot
+godot --path .      # or: prime-run godot --path .
+```
+
+Run the automated headless verification suite (JSON check + import/parse + shader compile + 120-frame scene boot + integration smoke suite):
+
+```bash
+./verify.sh
+```
+
+## Controls & Menus
+
+- `WASD` move · `Space` jump · `Mouse` look · `Left Click` melee attack · `Right Click` parry (`0.35s` bonus hitstop/knockback/damage)
+- `V` toggle **3rd Person ↔ 1st Person** camera
+- `P` toggle **Photo Mode** (freezes world, mouse orbit, scroll-wheel zoom)
+- `G` trigger **Groundbreak** radial shockwave
+- `F5` / `F9` save / reset `state/region.json` (with timestamped backups in `state/snapshots/`)
+- `Ctrl+Z` undo last undoable command
+- `Esc` close active menu and re-capture cursor
+
+| Key | Panel | Capabilities |
+| :--- | :--- | :--- |
+| `F1` | Dev Menu | Asset spawner (primitives + runtime `.glb`/`.gltf`), Select / Waypoint / Delete raycasts, Hostility & Movement Mode inspector, **Region Switcher** (`sandbox_01`, `castle_keep`, `cyber_alley`), Snapshots |
+| `F2` | Feel & Triggers | Live sliders (`hitstop_ms`, `knockback`, `ragdoll_blend`, `turn_inertia`, `fluid_drag`) + Event Trigger dropdown table (`on_enter`, `on_hit`, `on_kill`, `on_anim_frame`, `on_mission_state`) |
+| `F3` | Story Graph & Cinema | `GraphEdit` node linker (cycles allowed), Dry-Run Validator (orphans, dead links, missing cutscenes/actors, zero-delay loops), camera capture, scrubber, 3D ghost paths, `"audio"` track playback, hot-reload |
+| `F4` | Graphics & Camera | Live **`PS2`** (vertex snapping, nearest-neighbor, color banding) / **`HIGH`** / **`WIREFRAME`** shader swapper + 1P/3P & Photo Mode buttons |
+| `F6` | Command Console & WS | Live command history, Undo, raw JSON command execution, `StateRegistry` snapshot inspector, optional WebSocket bridge (`ws://127.0.0.1:8765`) |
+
+## Asset Drop-In (Zero Editor Re-Import)
+
+- `assets/models/*.glb|.gltf` — loaded dynamically at runtime via `GLTFDocument` (primitive fallback if missing/invalid)
+- `assets/textures/high/*.png` & `assets/textures/ps2/*.png` — auto-falls back to nearest-neighbor `high/` or procedural checkerboard textures
+- `assets/animations/` — scanned into the `F3` Cinema Runner clip dropdown
+- `assets/audio/*.ogg|.wav|.mp3` — played by `"type": "audio"` tracks in `cutscenes/*.json`
+
+## Controlling with JSON / Local LLMs
+
+### Atomic File Bridge (`bridge/command_in.json` → `bridge/state_out.json`)
+```bash
+cat <<'EOF' > bridge/command_in.tmp
+[
+  {"cmd_id":"demo_1","action":"load_region","region_id":"castle_keep"},
+  {"cmd_id":"demo_2","action":"set_graphics","preset":"ps2"},
+  {"cmd_id":"demo_3","action":"teleport_entity","id":"player","pos":[0.0,0.5,4.0]}
+]
+EOF
+mv bridge/command_in.tmp bridge/command_in.json
+```
+
+### WebSocket Bridge (`ws://127.0.0.1:8765`)
+Click **`WS:8765 On`** in `F6` (or execute `{"action":"set_bridge_ws","enabled":true,"port":8765}`) and send any command JSON object or array. Each message replies with the updated `StateRegistry` snapshot JSON.
+
+## Architecture
+See [AGENTS.md](AGENTS.md) for the 5-layer dependency topology, locked Autoload contracts (`CommandBus`, `StateRegistry`, `EventBus`), and scoped rules in `.agents/rules/`.

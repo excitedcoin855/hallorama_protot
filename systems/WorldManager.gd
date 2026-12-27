@@ -17,6 +17,7 @@ func setup(player_ref: Node3D, graphics: GraphicsManager, trigger_eval: TriggerE
 	CommandBus.snapshot_loaded.connect(_on_snapshot_loaded)
 	CommandBus.entity_teleported.connect(_on_entity_teleported)
 	CommandBus.photo_mode_changed.connect(_on_photo_mode_changed)
+	CommandBus.region_changed.connect(_on_region_changed)
 
 func clear_all_entities() -> void:
 	for k: Variant in _entity_nodes.keys():
@@ -56,6 +57,27 @@ func apply_knockback(target_id: String, impulse: Vector3, _ragdoll_blend: float)
 	if node is NPCEntity:
 		(node as NPCEntity).apply_knockback(impulse)
 
+func apply_damage(target_id: String, amount: float, source_id: String = "player") -> void:
+	var node: Node3D = get_entity_node(target_id)
+	if node is NPCEntity:
+		(node as NPCEntity).take_damage(amount, source_id)
+
+func apply_radial_impulse(center: Vector3, radius: float, force: float) -> int:
+	var affected: int = 0
+	for k: Variant in _entity_nodes.keys():
+		var node: Node = _entity_nodes[k]
+		if node is NPCEntity:
+			var npc: NPCEntity = node as NPCEntity
+			var diff: Vector3 = npc.global_position - center
+			diff.y = 0.0
+			var dist: float = diff.length()
+			if dist <= radius:
+				var falloff: float = clampf(1.0 - (dist / maxf(radius, 0.1)), 0.15, 1.0)
+				var dir: Vector3 = diff.normalized() if dist > 0.05 else Vector3.RIGHT
+				npc.apply_knockback(dir * force * falloff + Vector3(0.0, 5.5 * falloff, 0.0))
+				affected += 1
+	return affected
+
 func _on_entity_spawned(data: Dictionary) -> void:
 	var eid: String = str(data.get("id", ""))
 	if eid.is_empty():
@@ -79,6 +101,16 @@ func _on_snapshot_saved(path: String) -> void:
 
 func _on_snapshot_loaded(path: String) -> void:
 	var data: Dictionary = Persistence.load_region_snapshot(path)
+	_apply_region_dict(data)
+
+func _on_region_changed(region_id: String) -> void:
+	var data: Dictionary = Persistence.load_region_by_id(region_id)
+	if data.is_empty():
+		push_warning("WorldManager: region '%s' not found in %s" % [region_id, Persistence.REGIONS_DIR])
+		return
+	_apply_region_dict(data)
+
+func _apply_region_dict(data: Dictionary) -> void:
 	StateRegistry.region_id = str(data.get("region_id", "sandbox_01"))
 	StateRegistry.entities.clear()
 	var list: Variant = data.get("entities", [])
@@ -86,6 +118,9 @@ func _on_snapshot_loaded(path: String) -> void:
 		for item: Variant in (list as Array):
 			if item is Dictionary:
 				StateRegistry.set_entity(item as Dictionary)
+	var mood_raw: Variant = data.get("mood", {})
+	if _graphics != null and mood_raw is Dictionary:
+		_graphics.apply_region_mood(mood_raw as Dictionary)
 	if _trigger_eval != null:
 		_trigger_eval.reset_once_flags()
 	rebuild_from_registry()

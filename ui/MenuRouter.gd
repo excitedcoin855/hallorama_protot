@@ -12,7 +12,7 @@ func setup(dev_menu: DevMenu, feel_menu: FeelTriggerMenu, story_menu: StoryCinem
 	hud_bar.mouse_filter = Control.MOUSE_FILTER_STOP
 	hud_bar.position = Vector2(12.0, 12.0)
 	_hud_label = Label.new()
-	_hud_label.text = "HALLORAMA PROTOT | [F1] Dev  [F2] Feel/Triggers  [F3] Story/Cinema  [F4] Graphics/Cam  [F5/F9] Save/Reset  [F6] Console/WS  [V] 1P/3P  [P] Photo  [RMB] Parry"
+	_hud_label.text = "HALLORAMA PROTOT | [F1] Dev/Regions  [F2] Feel/Triggers  [F3] Story/Cinema  [F4] Graphics/Cam  [F5/F9] Save/Reset  [F6] Console/WS  [V] 1P/3P  [P] Photo  [G] Groundbreak"
 	hud_bar.add_child(_hud_label)
 	add_child(hud_bar)
 
@@ -96,5 +96,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_P:
 			if not _is_typing_in_ui():
 				CommandBus.execute({"action": "set_photo_mode", "enabled": not StateRegistry.photo_mode})
+		KEY_G:
+			if not _is_typing_in_ui():
+				CommandBus.execute({"action": "trigger_groundbreak", "radius": 9.0, "force": 22.0})
 		KEY_ESCAPE:
 			close_all()

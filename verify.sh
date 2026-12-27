@@ -22,7 +22,7 @@ echo "=== [0/4] Godot Binary ==="
 echo "=== [1/4] JSON Schema Validation (jq) ==="
 shopt -s nullglob
 JSON_COUNT=0
-for f in state/*.json state/snapshots/*.json bridge/*.json cutscenes/*.json; do
+for f in state/*.json state/regions/*.json state/snapshots/*.json bridge/*.json cutscenes/*.json; do
   jq empty "$f" || { echo "ANDON STOP: Invalid JSON in $f"; exit 1; }
   JSON_COUNT=$((JSON_COUNT + 1))
 done

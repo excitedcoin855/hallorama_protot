@@ -64,3 +64,13 @@ func _apply_params_to_material(mat: ShaderMaterial, gfx: Dictionary) -> void:
 func _on_graphics_preset_changed(preset: String) -> void:
 	apply_preset(preset)
 	Persistence.save_graphics()
+
+func apply_region_mood(mood: Dictionary) -> void:
+	if _sun_light == null or mood.is_empty():
+		return
+	var col_raw: Variant = mood.get("light_color", null)
+	if col_raw is Array and (col_raw as Array).size() >= 3:
+		var c: Array = col_raw as Array
+		_sun_light.light_color = Color(float(c[0]), float(c[1]), float(c[2]), 1.0)
+	if mood.has("light_energy"):
+		_sun_light.light_energy = clampf(float(mood["light_energy"]), 0.1, 4.0)

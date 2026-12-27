@@ -3,6 +3,7 @@ extends RefCounted
 
 const MODELS_DIR: String = "res://assets/models"
 const ANIMS_DIR: String = "res://assets/animations"
+const AUDIO_DIR: String = "res://assets/audio"
 const TEX_HIGH_DIR: String = "res://assets/textures/high"
 const TEX_PS2_DIR: String = "res://assets/textures/ps2"
 
@@ -30,6 +31,19 @@ static func scan_animations() -> Array[String]:
 		out.append("patrol_bob")
 		out.append("attack_swing")
 	return out
+
+static func scan_audio() -> Array[String]:
+	return _list_with_exts(AUDIO_DIR, [".ogg", ".wav", ".mp3"])
+
+static func load_audio_stream(filename: String) -> AudioStream:
+	if filename.is_empty():
+		return null
+	var res_path: String = "%s/%s" % [AUDIO_DIR, filename]
+	if ResourceLoader.exists(res_path):
+		var res: Resource = ResourceLoader.load(res_path)
+		if res is AudioStream:
+			return res as AudioStream
+	return null
 
 static func scan_textures_high() -> Array[String]:
 	return _list_with_exts(TEX_HIGH_DIR, [".png", ".jpg", ".jpeg", ".webp"])
