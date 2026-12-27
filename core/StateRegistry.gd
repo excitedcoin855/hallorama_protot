@@ -12,6 +12,14 @@ const DEFAULT_GRAPHICS: Dictionary = {
 	"preset": "high",
 	"vertex_snap_res": 160.0,
 	"color_depth": 32.0,
+	"render_scale": 1.0,
+	"texture_mode": "auto",
+	"view_distance": 180.0,
+	"shadows_enabled": true,
+	"ao_enabled": true,
+	"glow_enabled": true,
+	"fog_enabled": false,
+	"fps_cap": 0,
 }
 
 var region_id: String = "sandbox_01"
@@ -21,6 +29,7 @@ var graphics: Dictionary = DEFAULT_GRAPHICS.duplicate(true)
 var triggers: Array[Dictionary] = []
 var story_graph: Dictionary = {"nodes": []}
 var active_story_node: String = "m_01"
+var active_mission_summary: Dictionary = {}
 var camera_mode: String = "third_person"
 var photo_mode: bool = false
 var player_telemetry: Dictionary = {
@@ -37,6 +46,10 @@ var bridge_dirty: bool = true
 
 func mark_dirty() -> void:
 	bridge_dirty = true
+
+func set_mission_summary(summary: Dictionary) -> void:
+	active_mission_summary = summary.duplicate(true)
+	mark_dirty()
 
 func set_entity(data: Dictionary) -> void:
 	var eid: String = str(data.get("id", ""))

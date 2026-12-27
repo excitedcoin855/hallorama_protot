@@ -3,6 +3,7 @@ extends Node3D
 
 signal playback_updated(current_time: float, duration: float, playing: bool)
 signal cutscene_reloaded(cutscene_id: String)
+signal cutscene_started(cutscene_id: String)
 signal cutscene_finished(cutscene_id: String)
 
 var playing: bool = false
@@ -87,6 +88,7 @@ func play_cutscene(file_or_id: String) -> void:
 		_player_ref.set_frozen(true)
 	if _world_manager != null:
 		_world_manager.set_all_npcs_frozen(true)
+	cutscene_started.emit(active_cutscene_id)
 	_evaluate_at_time(0.0, true)
 	playback_updated.emit(current_time, duration, playing)
 
@@ -133,14 +135,24 @@ func _evaluate_at_time(t: float, fire_events: bool) -> void:
 		var t_end: float = float(tr.get("t_end", duration))
 
 		if t_type == "camera" and t >= t_start and t <= t_end and _camera_rig != null:
-			var cam_pos: Vector3 = StateRegistry.arr_to_vec3(tr.get("pos", [2.0, 2.5, 6.0]))
+			var span: float = maxf(t_end - t_start, 0.001)
+			var u: float = clampf((t - t_start) / span, 0.0, 1.0)
+			var ease_u: float = u * u * (3.0 - 2.0 * u) if bool(tr.get("smooth", true)) else u
+			var cam_start: Vector3 = StateRegistry.arr_to_vec3(tr.get("pos", [2.0, 2.5, 6.0]))
+			var cam_end: Vector3 = StateRegistry.arr_to_vec3(tr.get("pos_end", tr.get("pos", [2.0, 2.5, 6.0])))
+			var cam_pos: Vector3 = cam_start.lerp(cam_end, ease_u)
+			var shake_amt: float = float(tr.get("shake", 0.0))
+			if shake_amt > 0.0 and fire_events:
+				cam_pos += Vector3(sin(t * 37.0), cos(t * 43.0), sin(t * 29.0)) * shake_amt
 			var look_raw: Variant = tr.get("look_at", [0.0, 1.0, 0.0])
 			var look_pos: Vector3 = Vector3.ZERO
 			if look_raw is String and _world_manager != null:
 				look_pos = _world_manager.get_entity_position(str(look_raw)) + Vector3(0.0, 1.0, 0.0)
 			else:
 				look_pos = StateRegistry.arr_to_vec3(look_raw)
-			var fov: float = float(tr.get("fov", 55.0))
+			var fov_start: float = float(tr.get("fov", 55.0))
+			var fov_end: float = float(tr.get("fov_end", fov_start))
+			var fov: float = lerpf(fov_start, fov_end, ease_u)
 			_camera_rig.set_cinema_override(true, cam_pos, look_pos, fov)
 			cam_applied = true
 		elif t_type == "animation" and t >= t_start and fire_events:

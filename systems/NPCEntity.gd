@@ -10,6 +10,7 @@ var defeated: bool = false
 var waypoints: Array[Vector3] = []
 var current_waypoint_idx: int = 0
 var move_speed: float = 3.8
+var attack_damage: float = 10.0
 var gravity: float = 18.0
 var in_fluid: bool = false
 var frozen: bool = false
@@ -30,6 +31,8 @@ func setup(data: Dictionary, player_ref: Node3D, swappable_mat: Material) -> voi
 	movement_mode = str(data.get("movement_mode", "static"))
 	max_hp = maxf(float(data.get("max_hp", 100.0)), 1.0)
 	hp = clampf(float(data.get("hp", max_hp)), 0.0, max_hp)
+	move_speed = clampf(float(data.get("move_speed", 3.8)), 0.5, 20.0)
+	attack_damage = clampf(float(data.get("damage", 10.0)), 0.0, 200.0)
 	defeated = (hp <= 0.0)
 	_player_ref = player_ref
 	set_meta("entity_id", entity_id)
@@ -38,6 +41,12 @@ func setup(data: Dictionary, player_ref: Node3D, swappable_mat: Material) -> voi
 
 	global_position = StateRegistry.arr_to_vec3(data.get("pos", [0.0, 0.0, 0.0]))
 	rotation_degrees.y = float(data.get("rot_y", 0.0))
+	var sc_raw: Variant = data.get("scale", [1.0, 1.0, 1.0])
+	if sc_raw is Array and (sc_raw as Array).size() >= 3:
+		scale = StateRegistry.arr_to_vec3(sc_raw, Vector3.ONE)
+	elif sc_raw is float or sc_raw is int:
+		var sv: float = clampf(float(sc_raw), 0.25, 6.0)
+		scale = Vector3(sv, sv, sv)
 	_set_waypoints_raw(data.get("waypoints", []))
 
 	var col: CollisionShape3D = CollisionShape3D.new()
@@ -146,6 +155,7 @@ func _physics_process(delta: float) -> void:
 			_clip_timer = 0.25
 			EventBus.emit_event("on_hit", entity_id, "player", {
 				"impact_force": 3.0,
+				"damage": attack_damage,
 				"vector": StateRegistry.vec3_to_arr(strike_dir),
 				"pos": StateRegistry.vec3_to_arr(_player_ref.global_position),
 			})

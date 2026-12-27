@@ -17,11 +17,12 @@ var _search_edit: LineEdit = null
 var _prefab_edit: LineEdit = null
 var _region_opt: OptionButton = null
 var _camera_rig: CameraRig = null
+var _template_section: CharacterTemplateSection = null
 
 func setup(camera_rig: CameraRig) -> void:
 	_camera_rig = camera_rig
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	custom_minimum_size = Vector2(390.0, 0.0)
+	custom_minimum_size = Vector2(460.0, 480.0)
 	UITheme.style_panel(self, Color(0.22, 0.74, 0.96, 0.9))
 	_build_ui()
 	CommandBus.entity_spawned.connect(_on_entities_changed)
@@ -30,10 +31,25 @@ func setup(camera_rig: CameraRig) -> void:
 	CommandBus.movement_mode_changed.connect(_on_movement_changed)
 	refresh_entities()
 
+func refresh_templates() -> void:
+	if _template_section != null:
+		_template_section.refresh_templates()
+
 func _build_ui() -> void:
+	var tabs: TabContainer = TabContainer.new()
+	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(tabs)
+
 	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.name = "World & Spawner"
 	vbox.add_theme_constant_override("separation", 6)
-	add_child(vbox)
+	tabs.add_child(vbox)
+
+	_template_section = CharacterTemplateSection.new()
+	_template_section.name = "Character Templates"
+	tabs.add_child(_template_section)
+	_template_section.setup()
 
 	var title: Label = Label.new()
 	title.text = "F1 — Dev Menu (Spawner, Prefabs & Regions)"
@@ -317,7 +333,7 @@ func refresh_regions() -> void:
 		_region_opt.add_item(rid)
 
 func _unhandled_input(event: InputEvent) -> void:
-	if not visible:
+	if not is_visible_in_tree():
 		return
 	if event is InputEventKey:
 		var ke: InputEventKey = event as InputEventKey

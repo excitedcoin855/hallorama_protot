@@ -6,9 +6,11 @@ uniform sampler2D normal_map : hint_normal;
 uniform sampler2D roughness_map : hint_default_white;
 uniform vec4 tint_color : source_color = vec4(1.0);
 uniform bool use_ps2_mode = false;
+uniform bool use_flat_mode = false;
 uniform bool use_pbr_maps = false;
 uniform float vertex_snap_res = 160.0;
 uniform float color_depth = 32.0;
+uniform float roughness_override = 0.65;
 
 void vertex() {
 	if (use_ps2_mode) {
@@ -27,7 +29,14 @@ void vertex() {
 }
 
 void fragment() {
-	if (use_ps2_mode) {
+	if (use_flat_mode) {
+		vec4 col = tint_color;
+		float steps = max(color_depth, 2.0);
+		col.rgb = floor(col.rgb * steps) / steps;
+		ALBEDO = col.rgb;
+		ROUGHNESS = 1.0;
+		METALLIC = 0.0;
+	} else if (use_ps2_mode) {
 		vec4 col = texture(albedo_ps2, UV) * tint_color;
 		float steps = max(color_depth, 2.0);
 		col.rgb = floor(col.rgb * steps) / steps;
@@ -41,7 +50,7 @@ void fragment() {
 			NORMAL_MAP = texture(normal_map, UV).rgb;
 			ROUGHNESS = texture(roughness_map, UV).r;
 		} else {
-			ROUGHNESS = 0.65;
+			ROUGHNESS = roughness_override;
 		}
 	}
 }

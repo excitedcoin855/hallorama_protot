@@ -3,6 +3,74 @@ extends Node
 
 const SHADER_PATH: String = "res://shaders/master_swap.gdshader"
 
+const PRESET_PROFILES: Dictionary = {
+	"potato": {
+		"render_scale": 0.5,
+		"texture_mode": "flat_fast",
+		"view_distance": 55.0,
+		"shadows_enabled": false,
+		"ao_enabled": false,
+		"glow_enabled": false,
+		"fog_enabled": true,
+		"fog_density": 0.032,
+		"vertex_snap_res": 96.0,
+		"color_depth": 16.0,
+		"fps_cap": 30,
+	},
+	"ps2": {
+		"render_scale": 0.75,
+		"texture_mode": "ps2_nearest",
+		"view_distance": 90.0,
+		"shadows_enabled": false,
+		"ao_enabled": false,
+		"glow_enabled": false,
+		"fog_enabled": true,
+		"fog_density": 0.025,
+		"vertex_snap_res": 160.0,
+		"color_depth": 32.0,
+		"fps_cap": 60,
+	},
+	"balanced": {
+		"render_scale": 0.85,
+		"texture_mode": "high_pbr",
+		"view_distance": 130.0,
+		"shadows_enabled": true,
+		"ao_enabled": false,
+		"glow_enabled": false,
+		"fog_enabled": false,
+		"fog_density": 0.008,
+		"vertex_snap_res": 320.0,
+		"color_depth": 64.0,
+		"fps_cap": 60,
+	},
+	"high": {
+		"render_scale": 1.0,
+		"texture_mode": "high_pbr",
+		"view_distance": 180.0,
+		"shadows_enabled": true,
+		"ao_enabled": true,
+		"glow_enabled": true,
+		"fog_enabled": false,
+		"fog_density": 0.006,
+		"vertex_snap_res": 320.0,
+		"color_depth": 64.0,
+		"fps_cap": 0,
+	},
+	"ultra": {
+		"render_scale": 1.2,
+		"texture_mode": "high_pbr",
+		"view_distance": 300.0,
+		"shadows_enabled": true,
+		"ao_enabled": true,
+		"glow_enabled": true,
+		"fog_enabled": true,
+		"fog_density": 0.004,
+		"vertex_snap_res": 480.0,
+		"color_depth": 128.0,
+		"fps_cap": 0,
+	},
+}
+
 var _shader: Shader = null
 var _materials: Array[ShaderMaterial] = []
 var _sun_light: DirectionalLight3D = null
@@ -28,38 +96,51 @@ func create_swappable_material(tex_base_name: String, tint: Color = Color.WHITE)
 	return mat
 
 func apply_preset(preset: String) -> void:
-	var is_ps2: bool = (preset == "ps2")
+	var gfx: Dictionary = StateRegistry.graphics
 	var is_wire: bool = (preset == "wireframe")
+	var profile: Dictionary = PRESET_PROFILES.get(preset, {}) as Dictionary
 
 	var vp: Viewport = get_viewport()
 	if vp != null:
 		vp.debug_draw = Viewport.DEBUG_DRAW_WIREFRAME if is_wire else Viewport.DEBUG_DRAW_DISABLED
+		var rs: float = clampf(float(gfx.get("render_scale", profile.get("render_scale", 1.0))), 0.35, 1.35)
+		vp.scaling_3d_scale = rs
+		var cam: Camera3D = vp.get_camera_3d()
+		if cam != null:
+			cam.far = clampf(float(gfx.get("view_distance", profile.get("view_distance", 180.0))), 30.0, 500.0)
 
+	var shadows_on: bool = bool(gfx.get("shadows_enabled", profile.get("shadows_enabled", preset != "ps2" and preset != "potato")))
 	if _sun_light != null:
-		_sun_light.shadow_enabled = (not is_ps2)
+		_sun_light.shadow_enabled = shadows_on
+		_sun_light.shadow_blur = 2.0 if preset == "ultra" else (1.2 if preset == "high" else 0.5)
 
 	if _world_env != null and _world_env.environment != null:
 		var env: Environment = _world_env.environment
-		env.ssao_enabled = (preset == "high")
-		env.glow_enabled = (preset == "high")
-		if is_ps2:
-			env.fog_enabled = true
-			env.fog_density = 0.025
-		else:
-			env.fog_enabled = false
+		env.ssao_enabled = bool(gfx.get("ao_enabled", profile.get("ao_enabled", preset == "high" or preset == "ultra")))
+		env.glow_enabled = bool(gfx.get("glow_enabled", profile.get("glow_enabled", preset == "high" or preset == "ultra")))
+		var fog_on: bool = bool(gfx.get("fog_enabled", profile.get("fog_enabled", preset == "ps2" or preset == "potato")))
+		env.fog_enabled = fog_on
+		env.fog_density = float(profile.get("fog_density", 0.025 if (preset == "ps2" or preset == "potato") else 0.006))
+
+	Engine.max_fps = clampi(int(gfx.get("fps_cap", profile.get("fps_cap", 0))), 0, 240)
 
 	for i: int in range(_materials.size() - 1, -1, -1):
 		var mat: ShaderMaterial = _materials[i]
 		if not is_instance_valid(mat):
 			_materials.remove_at(i)
 			continue
-		_apply_params_to_material(mat, StateRegistry.graphics)
+		_apply_params_to_material(mat, gfx)
 
 func _apply_params_to_material(mat: ShaderMaterial, gfx: Dictionary) -> void:
 	var preset: String = str(gfx.get("preset", "high"))
-	mat.set_shader_parameter("use_ps2_mode", preset == "ps2")
+	var tex_mode: String = str(gfx.get("texture_mode", "auto"))
+	var use_flat: bool = (tex_mode == "flat_fast") or (tex_mode == "auto" and preset == "potato")
+	var use_ps2: bool = (tex_mode == "ps2_nearest") or (tex_mode == "auto" and (preset == "ps2" or preset == "potato"))
+	mat.set_shader_parameter("use_flat_mode", use_flat)
+	mat.set_shader_parameter("use_ps2_mode", use_ps2)
 	mat.set_shader_parameter("vertex_snap_res", float(gfx.get("vertex_snap_res", 160.0)))
 	mat.set_shader_parameter("color_depth", float(gfx.get("color_depth", 32.0)))
+	mat.set_shader_parameter("roughness_override", 0.45 if preset == "ultra" else 0.65)
 
 func _on_graphics_preset_changed(preset: String) -> void:
 	apply_preset(preset)

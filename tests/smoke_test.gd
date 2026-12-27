@@ -334,6 +334,51 @@ func _ready() -> void:
 			guard_has_dlg = str((ent_v as Dictionary).get("dialogue", "")) == "dlg_guard_intro.json"
 	_assert(guard_has_dlg, "guard_01 links to dlg_guard_intro.json for [E] Talk")
 
+	# 16. Resizable MenuWindowFrame, potato-to-max graphics, CharacterTemplateStore, MissionStore/MissionRunner, cs_cinematic_intro
+	var ok_potato: bool = CommandBus.execute({"action": "set_graphics", "preset": "potato"})
+	_assert(ok_potato and str(StateRegistry.graphics.get("preset", "")) == "potato" and float(StateRegistry.graphics.get("render_scale", 1.0)) <= 0.55, "Potato graphics tier scales render_scale down")
+	var ok_ultra: bool = CommandBus.execute({"action": "set_graphics", "preset": "ultra"})
+	_assert(ok_ultra and str(StateRegistry.graphics.get("preset", "")) == "ultra" and float(StateRegistry.graphics.get("view_distance", 0.0)) >= 250.0, "Ultra graphics tier scales view_distance up")
+	CommandBus.execute({"action": "set_graphics", "preset": "high"})
+
+	var tpls: Array[Dictionary] = CharacterTemplateStore.load_all()
+	_assert(tpls.size() >= 5, "CharacterTemplateStore seeds 5 starter templates")
+	var tpl_up: Dictionary = CharacterTemplateStore.upsert_template({"id": "_smoke_tpl", "name": "Smoke Hero", "role": "ally", "hp": 150.0, "max_hp": 150.0, "tint": [0.2, 0.9, 0.4]})
+	_assert(bool(tpl_up.get("ok", false)) and CharacterTemplateStore.get_template("_smoke_tpl").get("name", "") == "Smoke Hero", "CharacterTemplateStore add/edit round-trip works")
+	var ok_tpl_spawn: bool = CommandBus.execute({"action": "spawn_template", "template_id": "_smoke_tpl", "entity_id": "_smoke_hero_ent", "pos": [0.0, 0.0, 0.0]})
+	_assert(ok_tpl_spawn and StateRegistry.has_entity("_smoke_hero_ent"), "CommandBus spawn_template spawns entity from template")
+	_assert(CharacterTemplateStore.delete_template("_smoke_tpl"), "CharacterTemplateStore delete removes template cleanly")
+
+	var orig_missions_raw: String = _read_raw("res://state/missions.json")
+	var msns: Array[Dictionary] = MissionStore.load_all()
+	_assert(msns.size() >= 2 and MissionStore.list_cutscene_mappings("cs_cinematic_intro.json").size() >= 1, "MissionStore loads starter missions and cutscene mapping")
+	var mr: MissionRunner = MissionRunner.new()
+	add_child(mr)
+	mr.setup(null)
+	var m_started: bool = mr.start_mission("msn_gate_intro", false)
+	_assert(m_started and mr.active_mission_id == "msn_gate_intro", "MissionRunner starts msn_gate_intro")
+	EventBus.emit_event("on_hit", "player", "guard_01", {"impact_force": 10.0})
+	CommandBus.execute({"action": "play_dialogue", "dialogue_id": "dlg_guard_intro.json"})
+	_assert(mr.completed_ids.has("msn_gate_intro") and mr.active_mission_id == "msn_spar_guard", "MissionRunner completes condition and advances to next mission")
+	mr.queue_free()
+	if not orig_missions_raw.is_empty():
+		_write_raw("res://state/missions.json", orig_missions_raw)
+
+	var intro_cs: Dictionary = Persistence.load_cutscene("cs_cinematic_intro.json")
+	_assert(str(intro_cs.get("cutscene_id", "")) == "cs_cinematic_intro" and (intro_cs.get("tracks", []) as Array).size() >= 4, "cs_cinematic_intro.json loads cleanly with sweep tracks")
+
+	var dummy_inner: PanelContainer = PanelContainer.new()
+	var frame: MenuWindowFrame = MenuWindowFrame.new()
+	add_child(frame)
+	frame.setup("TEST", "Test Menu", dummy_inner, Vector2(520.0, 420.0))
+	frame.set_size_preset("L")
+	var size_l: Vector2 = frame.size
+	frame.toggle_maximize()
+	_assert(frame.is_maximized and frame.size.x >= size_l.x * 0.9, "MenuWindowFrame maximizes cleanly")
+	frame.toggle_maximize()
+	_assert(not frame.is_maximized, "MenuWindowFrame restores cleanly")
+	frame.queue_free()
+
 	bridge.queue_free()
 
 	# Restore clean files

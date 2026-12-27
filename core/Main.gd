@@ -8,6 +8,7 @@ var _impact_system: ImpactSystem = null
 var _trigger_eval: TriggerEvaluator = null
 var _cinema_runner: CinemaRunner = null
 var _story_runner: StoryRunner = null
+var _mission_runner: MissionRunner = null
 var _llm_bridge: LLMBridge = null
 var _net_sync: NetSync = null
 var _menu_router: MenuRouter = null
@@ -106,6 +107,11 @@ func _ready() -> void:
 	add_child(_story_runner)
 	_story_runner.setup(_cinema_runner)
 
+	_mission_runner = MissionRunner.new()
+	_mission_runner.name = "MissionRunner"
+	add_child(_mission_runner)
+	_mission_runner.setup(_cinema_runner)
+
 	# Procedural F1-F10 UI Menus
 	var dev_menu: DevMenu = DevMenu.new()
 	dev_menu.setup(_camera_rig)
@@ -136,6 +142,13 @@ func _ready() -> void:
 	_menu_router.name = "MenuRouter"
 	add_child(_menu_router)
 	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu, import_menu, games_menu)
+	_cinema_runner.cutscene_started.connect(func(_cid: String) -> void: _menu_router.set_cinema_bars(true))
+	_cinema_runner.cutscene_finished.connect(func(_cid: String) -> void: _menu_router.set_cinema_bars(false))
+	_cinema_runner.playback_updated.connect(func(_cur: float, _dur: float, is_playing: bool) -> void:
+		if not is_playing:
+			_menu_router.set_cinema_bars(false)
+	)
+	_mission_runner.mission_state_changed.connect(_menu_router.update_mission_hud)
 	var dlg_overlay: DialogueOverlay = DialogueOverlay.new()
 	dlg_overlay.name = "DialogueOverlay"
 	_menu_router.add_child(dlg_overlay)

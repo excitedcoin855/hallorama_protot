@@ -1,0 +1,40 @@
+{
+	"missions": [
+		{
+			"id": "msn_gate_intro",
+			"title": "Meet the Gate Guard",
+			"description": "Watch the opening camera sweep, then approach guard_01 and press E to talk.",
+			"intro_cutscene": "cs_cinematic_intro.json",
+			"outro_cutscene": "",
+			"next_mission": "msn_spar_guard",
+			"conditions": [
+				{
+					"type": "on_dialogue",
+					"target": "dlg_guard_intro.json",
+					"count": 1,
+					"radius": 4.0,
+					"label": "Talk to guard_01 (press E)"
+				}
+			],
+			"on_complete_command": {}
+		},
+		{
+			"id": "msn_spar_guard",
+			"title": "Hold Your Ground",
+			"description": "Land a hit on guard_01 to trigger the ambush cutscene.",
+			"intro_cutscene": "",
+			"outro_cutscene": "cs_ambush.json",
+			"next_mission": "",
+			"conditions": [
+				{
+					"type": "on_hit",
+					"target": "guard_01",
+					"count": 1,
+					"radius": 4.0,
+					"label": "Land 1 hit on guard_01"
+				}
+			],
+			"on_complete_command": {}
+		}
+	]
+}

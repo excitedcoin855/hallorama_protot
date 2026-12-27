@@ -254,7 +254,13 @@ func _spawn_node(data: Dictionary) -> void:
 	if category == "character" or model_name == "primitive_npc_capsule":
 		var npc: NPCEntity = NPCEntity.new()
 		npc.name = eid
-		var npc_mat: Material = _graphics.create_swappable_material("npc", Color(0.88, 0.85, 0.80)) if _graphics != null else null
+		var npc_tex: String = str(data.get("texture", "npc"))
+		var npc_tint: Color = Color(0.88, 0.85, 0.80)
+		var tint_raw: Variant = data.get("tint", null)
+		if tint_raw is Array and (tint_raw as Array).size() >= 3:
+			var tr: Array = tint_raw as Array
+			npc_tint = Color(clampf(float(tr[0]), 0.0, 1.0), clampf(float(tr[1]), 0.0, 1.0), clampf(float(tr[2]), 0.0, 1.0))
+		var npc_mat: Material = _graphics.create_swappable_material(npc_tex, npc_tint) if _graphics != null else null
 		add_child(npc)
 		npc.setup(data, _player_ref, npc_mat)
 		if model_name.ends_with(".glb") or model_name.ends_with(".gltf"):

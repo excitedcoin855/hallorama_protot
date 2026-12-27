@@ -17,6 +17,12 @@ var _palette_panel: PanelContainer = null
 var _palette_input: LineEdit = null
 var _interact_panel: PanelContainer = null
 var _interact_label: Label = null
+var _mission_panel: PanelContainer = null
+var _mission_label: Label = null
+var _letterbox_top: ColorRect = null
+var _letterbox_bot: ColorRect = null
+var _letterbox_target: float = 0.0
+var _letterbox_cur: float = 0.0
 var _nearest_dialogue_id: String = ""
 var _nearest_entity_id: String = ""
 var _dialogue_open: bool = false
@@ -45,6 +51,27 @@ func setup(
 	_collab_menu = collab_menu
 	_import_menu = import_menu
 	_games_menu = games_menu
+
+	# Cinematic letterbox bars (drawn behind menus, animated during live cutscenes)
+	_letterbox_top = ColorRect.new()
+	_letterbox_top.color = Color(0.0, 0.0, 0.0, 0.96)
+	_letterbox_top.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letterbox_top.anchor_left = 0.0
+	_letterbox_top.anchor_right = 1.0
+	_letterbox_top.anchor_top = 0.0
+	_letterbox_top.anchor_bottom = 0.0
+	_letterbox_top.offset_bottom = 0.0
+	add_child(_letterbox_top)
+
+	_letterbox_bot = ColorRect.new()
+	_letterbox_bot.color = Color(0.0, 0.0, 0.0, 0.96)
+	_letterbox_bot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_letterbox_bot.anchor_left = 0.0
+	_letterbox_bot.anchor_right = 1.0
+	_letterbox_bot.anchor_top = 1.0
+	_letterbox_bot.anchor_bottom = 1.0
+	_letterbox_bot.offset_top = 0.0
+	add_child(_letterbox_bot)
 
 	# Clickable top menu bar (no need to memorize F-keys)
 	_hud_bar = PanelContainer.new()
@@ -92,6 +119,22 @@ func setup(
 
 	add_child(_hud_bar)
 
+	# Top-right live active mission tracker pill
+	_mission_panel = PanelContainer.new()
+	_mission_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_mission_panel.anchor_left = 1.0
+	_mission_panel.anchor_right = 1.0
+	_mission_panel.offset_left = -330.0
+	_mission_panel.offset_right = -12.0
+	_mission_panel.offset_top = 54.0
+	_mission_panel.offset_bottom = 128.0
+	_mission_panel.visible = false
+	UITheme.style_panel(_mission_panel, Color(0.96, 0.78, 0.28, 0.9))
+	_mission_label = Label.new()
+	_mission_label.autowrap_mode = TextServer.AUTOWRAP_WORD
+	_mission_panel.add_child(_mission_label)
+	add_child(_mission_panel)
+
 	# Bottom-left live telemetry pill
 	_status_panel = PanelContainer.new()
 	_status_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -128,15 +171,15 @@ func setup(
 	_palette_panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	_palette_panel.anchor_left = 0.5
 	_palette_panel.anchor_right = 0.5
-	_palette_panel.offset_left = -220.0
-	_palette_panel.offset_right = 220.0
+	_palette_panel.offset_left = -240.0
+	_palette_panel.offset_right = 240.0
 	_palette_panel.offset_top = 74.0
-	_palette_panel.offset_bottom = 148.0
+	_palette_panel.offset_bottom = 154.0
 	_palette_panel.visible = false
 	UITheme.style_panel(_palette_panel, Color(0.98, 0.78, 0.28, 0.95))
 	var pal_vbox: VBoxContainer = VBoxContainer.new()
 	var pal_lbl: Label = Label.new()
-	pal_lbl.text = "Quick Action Palette (ps2, high, wire, 1p, 3p, photo, save, reset, slam, play, fps, games, import)"
+	pal_lbl.text = "Quick Palette (potato, ps2, balanced, high, ultra, wire, 1p, 3p, photo, mission, talk, save, reset, slam, play, fps, games, import)"
 	pal_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
 	pal_vbox.add_child(pal_lbl)
 	_palette_input = LineEdit.new()
@@ -179,15 +222,15 @@ func setup(
 	_interact_panel.add_child(_interact_label)
 	add_child(_interact_panel)
 
-	_register_panel("F1", dev_menu)
-	_register_panel("F2", feel_menu)
-	_register_panel("F3", story_menu)
-	_register_panel("F4", gfx_menu)
-	_register_panel("F6", console_menu)
+	_register_panel("F1", dev_menu, "F1 — Dev Menu & Character Templates", Vector2(540.0, 600.0))
+	_register_panel("F2", feel_menu, "F2 — Feel & Event Triggers", Vector2(700.0, 520.0))
+	_register_panel("F3", story_menu, "F3 — Story, Missions & Live Cutscenes", Vector2(1020.0, 600.0))
+	_register_panel("F4", gfx_menu, "F4 — Graphics (Potato → Max PC) & Camera", Vector2(540.0, 500.0))
+	_register_panel("F6", console_menu, "F6 — Command Console, WS & Co-op", Vector2(680.0, 520.0))
 	if collab_menu != null:
-		_register_panel("F7", collab_menu)
+		_register_panel("F7", collab_menu, "F7 — Collab & Workspaces", Vector2(640.0, 520.0))
 	if import_menu != null:
-		_register_panel("F8", import_menu)
+		_register_panel("F8", import_menu, "F8 — Files, Import & Game Setup", Vector2(700.0, 540.0))
 		import_menu.assets_changed.connect(func(summary: String) -> void:
 			if _dev_menu != null:
 				_dev_menu.refresh_assets()
@@ -195,17 +238,17 @@ func setup(
 		)
 		import_menu.play_mode_requested.connect(func() -> void: set_play_mode(true))
 	if games_menu != null:
-		_register_panel("F10", games_menu)
+		_register_panel("F10", games_menu, "F10 — Multi-Game Hub", Vector2(700.0, 540.0))
 		games_menu.close_requested.connect(close_all)
 
 	var help_panel: PanelContainer = PanelContainer.new()
-	help_panel.custom_minimum_size = Vector2(520.0, 0.0)
+	help_panel.custom_minimum_size = Vector2(540.0, 0.0)
 	UITheme.style_panel(help_panel, Color(0.55, 0.72, 0.98, 0.95))
 	var h_lbl: Label = Label.new()
 	h_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	h_lbl.text = "QUICK CONTROLS & WORKFLOW\n• Move: WASD  |  Jump: Space  |  Attack: Left Click  |  Parry: Right Click  |  Talk: E\n• Camera: V (1st/3rd Person)  |  P (Photo Mode + Scroll Zoom)  |  G (Groundbreak)\n• Play Mode: Tab (hides editor UI)  |  Undo: Ctrl+Z  |  Quick Actions: Ctrl+K\n• Menus: F1 Dev/Prefabs · F2 Feel/Triggers · F3 Story/Cinema · F4 Graphics · F6 Console/WS/Co-op · F7 Collab · F8 Import/Game Setup · F10 Multi-Game Hub\n• Drag & drop models/textures/audio/JSON onto the window to auto-sort into the active game's folders.\n• Update anytime: ./update.sh  (or click 'Update Hallorama Protot')\n• Export a game: ./export.sh linux <slug>  or  ./export.sh windows <slug>"
+	h_lbl.text = "QUICK CONTROLS & WORKFLOW\n• Every menu has a title bar: drag to move, S / M / L size presets, □ maximize/restore, ◢ corner resize!\n• Move: WASD  |  Jump: Space  |  Attack: Left Click  |  Parry: Right Click  |  Talk: E\n• Camera: V (1st/3rd Person)  |  P (Photo Mode + Scroll Zoom)  |  G (Groundbreak)\n• Play Mode: Tab (hides editor UI)  |  Undo: Ctrl+Z  |  Quick Actions: Ctrl+K\n• Menus: F1 Dev/Character Templates · F2 Feel/Triggers · F3 Story/Missions/Cutscenes · F4 Potato→Max Graphics · F6 Console/WS/Co-op · F7 Collab · F8 Import · F10 Multi-Game Hub\n• Update anytime: ./update.sh  (or click 'Update Hallorama Protot')\n• Export a game: ./export.sh linux <slug>  or  ./export.sh windows <slug>"
 	help_panel.add_child(h_lbl)
-	_register_panel("HELP", help_panel)
+	_register_panel("HELP", help_panel, "Help & Quick Reference", Vector2(580.0, 360.0))
 
 	var vp: Viewport = get_viewport()
 	if vp != null:
@@ -231,6 +274,12 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast_panel != null:
 			_toast_panel.visible = false
+	if absf(_letterbox_cur - _letterbox_target) > 0.5:
+		_letterbox_cur = lerpf(_letterbox_cur, _letterbox_target, clampf(delta * 8.0, 0.0, 1.0))
+		if _letterbox_top != null:
+			_letterbox_top.offset_bottom = _letterbox_cur
+		if _letterbox_bot != null:
+			_letterbox_bot.offset_top = -_letterbox_cur
 
 func toggle_fps() -> void:
 	_show_fps = not _show_fps
@@ -257,15 +306,27 @@ func _on_palette_submit(raw: String) -> void:
 	if q.is_empty():
 		return
 	match q:
+		"potato", "low":
+			CommandBus.execute({"action": "set_graphics", "preset": "potato"})
+			show_toast("Graphics: POTATO (Ultra Low)")
 		"ps2":
 			CommandBus.execute({"action": "set_graphics", "preset": "ps2"})
 			show_toast("Graphics: PS2")
+		"balanced", "mid":
+			CommandBus.execute({"action": "set_graphics", "preset": "balanced"})
+			show_toast("Graphics: BALANCED")
 		"high":
 			CommandBus.execute({"action": "set_graphics", "preset": "high"})
 			show_toast("Graphics: HIGH")
+		"ultra", "max":
+			CommandBus.execute({"action": "set_graphics", "preset": "ultra"})
+			show_toast("Graphics: ULTRA (Max PC)")
 		"wire", "wireframe":
 			CommandBus.execute({"action": "set_graphics", "preset": "wireframe"})
 			show_toast("Graphics: WIREFRAME")
+		"mission", "start mission":
+			CommandBus.execute({"action": "start_mission", "mission_id": "msn_gate_intro"})
+			show_toast("Started Mission: msn_gate_intro")
 		"1p", "first", "fps_cam":
 			CommandBus.execute({"action": "set_camera_mode", "mode": "first_person"})
 		"3p", "third":
@@ -284,11 +345,11 @@ func _on_palette_submit(raw: String) -> void:
 			set_play_mode(true)
 		"fps":
 			toggle_fps()
-		"dev", "spawn":
+		"dev", "spawn", "templates", "characters":
 			toggle_panel("F1")
 		"feel", "triggers":
 			toggle_panel("F2")
-		"story", "cinema":
+		"story", "cinema", "missions", "cutscenes":
 			toggle_panel("F3")
 		"gfx", "graphics":
 			toggle_panel("F4")
@@ -307,11 +368,34 @@ func _on_palette_submit(raw: String) -> void:
 		_:
 			show_toast("Unknown quick action: '%s'" % q, 2.5)
 
+func set_cinema_bars(active: bool) -> void:
+	_letterbox_target = 64.0 if active else 0.0
+
+func update_mission_hud(summary: Dictionary) -> void:
+	if _mission_panel == null or _mission_label == null:
+		return
+	var aid: String = str(summary.get("active_id", ""))
+	if aid.is_empty():
+		_mission_panel.visible = false
+		return
+	var lines: Array[String] = ["MISSION: %s" % str(summary.get("title", aid))]
+	var conds: Variant = summary.get("conditions", [])
+	if conds is Array:
+		for c_v: Variant in (conds as Array):
+			if c_v is Dictionary:
+				var c: Dictionary = c_v as Dictionary
+				var mark: String = "[✓]" if bool(c.get("done", false)) else "[%d/%d]" % [int(c.get("current", 0)), int(c.get("required", 1))]
+				lines.append("%s %s" % [mark, str(c.get("label", ""))])
+	_mission_label.text = "\n".join(lines)
+	_mission_panel.visible = true
+
 func refresh_after_game_switch(display_title: String) -> void:
 	if _dev_menu != null:
 		_dev_menu.refresh_assets()
 		_dev_menu.refresh_regions()
 		_dev_menu.refresh_entities()
+		if _dev_menu.has_method("refresh_templates"):
+			_dev_menu.call("refresh_templates")
 	if _feel_menu != null:
 		_feel_menu.rebuild_trigger_table()
 	if _story_menu != null:
@@ -421,12 +505,14 @@ func _refresh_status_hud() -> void:
 		fps_str,
 	]
 
-func _register_panel(key: String, panel: Control) -> void:
-	panel.position = Vector2(12.0, 58.0)
-	panel.visible = false
-	panel.mouse_filter = Control.MOUSE_FILTER_STOP
-	add_child(panel)
-	_panels[key] = panel
+func _register_panel(key: String, panel: Control, title_text: String = "", init_size: Vector2 = Vector2.ZERO) -> void:
+	var frame: MenuWindowFrame = MenuWindowFrame.new()
+	frame.name = "Frame_" + key
+	frame.visible = false
+	add_child(frame)
+	frame.setup(key, title_text if not title_text.is_empty() else key, panel, init_size)
+	frame.close_requested.connect(close_all)
+	_panels[key] = frame
 
 func toggle_panel(key: String) -> void:
 	if _play_mode:

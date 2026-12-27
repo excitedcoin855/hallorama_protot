@@ -58,16 +58,16 @@ Run the automated headless verification suite (JSON check + import/parse + shade
 
 | Key | Panel | Capabilities |
 | :--- | :--- | :--- |
-| `F1` | Dev Menu | Asset spawner (primitives + runtime `.glb`/`.gltf`), **Filter Search**, **Save/Spawn Prefabs**, **Duplicate / Bring Here**, **Grid Snap (1m) + `R` 45° Rotate**, Select / Waypoint / Delete raycasts, Hostility & Movement Mode inspector, **Region Switcher**, Snapshots |
+| `F1` | Dev Menu & **Character Templates** | Tab 1: Asset spawner (primitives + `.glb`/`.gltf`), Filter Search, Prefabs, Duplicate / Bring Here, Grid Snap + `R` Rotate, Region Switcher, Snapshots. Tab 2: **Add / Edit / Duplicate / Remove / Tint / Spawn** Character Templates (`state/character_templates.json`). |
 | `F2` | Feel & Triggers | **1-Click Feel Presets** (`Snappy`, `Heavy`, `Retro`, `Action`) + live sliders (`hitstop_ms`, `knockback`, `ragdoll_blend`, `turn_inertia`, `fluid_drag`) + Event Trigger dropdown table |
-| `F3` | Story Graph & Cinema | `GraphEdit` node linker (cycles allowed), Dry-Run Validator, **Advance Story** live runner, **Dialogue Picker (`dialogues/`)**, camera capture, scrubber, 3D ghost paths, `"audio"` track playback, hot-reload |
-| `F4` | Graphics & Camera | Live **`PS2`** / **`HIGH`** / **`WIREFRAME`** shader swapper + 1P/3P, Photo Mode, **Fullscreen**, and **FPS** toggles |
+| `F3` | Story, **Missions & Cutscenes** | **Story Graph** (`GraphEdit` + Validator + Advance Story + Dialogue Picker) · **Missions** (Add/Edit/Remove, conditions, Intro/Outro cutscene mapping, live top-right tracker) · **Cutscenes** (Add/Edit/Remove, 1-click cinematic camera sweeps, smooth FOV/shake, live letterbox bars, map to missions) |
+| `F4` | Graphics (**Potato → Max PC**) & Camera | **6 Power Presets** (`POTATO`, `PS2`, `BALANCED`, `HIGH`, `ULTRA`, `WIREFRAME`) + **Texture Style** (`auto`/`flat_fast`/`ps2_nearest`/`high_pbr`), **Render Scale**, **View Distance**, **Shadows/SSAO/Glow/Fog**, **FPS Cap**, 1P/3P, Photo Mode, Fullscreen & FPS toggles |
 | `F6` | Command Console & WS | Live command history, Undo, raw JSON command execution, `StateRegistry` snapshot inspector, optional WebSocket bridge (`ws://127.0.0.1:8765`), and **LAN Co-op (`ENetMultiplayerPeer` `:24567`)** |
 | `F7` | **Collab & Workspaces** | Store separate work layers in `state/workspaces/*.json`, diff vs `main`, 3-way merge (`abort_on_conflict`, `keep_both`, `theirs`, `ours`), and **Export AI Brief** (`bridge/collab_report.json`) |
 | `F8` | **Files, Import & Game Setup** | **Import File(s) / Folder** (`FileDialog`) or **drag-and-drop** onto the window to auto-sort into the **active game's** folders, browse/open folders, spawn models/prefabs, and edit `game_config.json`. Press **`Tab`** for clean Play Mode. |
 | `F10` | **Multi-Game Hub** | Create, switch, duplicate, open, or delete **isolated games** under `games/<game_slug>/` with starter templates (`sandbox`, `castle_rpg`, `cyber_action`, `blank`), **tailored folder needs** checkboxes, and **`Check Updates`**. |
 
-> **Easy Navigation:** All menus are clickable buttons right in the top bar — no need to memorize F-keys! Press **`Ctrl+K`** anytime to open the Quick Action Palette and type commands like `ps2`, `photo`, `games`, `import`, `save`, `slam`, `play`, `fps`, `talk`, or `help`.
+> **Resizable Menus & Easy Navigation:** Every menu (`F1`–`F10` & `?`) now sits inside a draggable window frame — drag the title bar to move, click **`S` / `M` / `L`** to resize, click **`□` / `❐`** (or double-click the title bar) to **maximize/restore**, or drag the **`◢`** corner grip! Press **`Ctrl+K`** anytime to run quick commands (`potato`, `ps2`, `balanced`, `high`, `ultra`, `mission`, `templates`, `cutscenes`, `talk`, `save`, `play`, etc.).
 
 ## Multi-Person & AI Collaboration (`./collab.sh` + `F7`)
 

@@ -1,0 +1,42 @@
+{
+	"cutscene_id": "cs_cinematic_intro",
+	"duration": 6.5,
+	"tracks": [
+		{
+			"type": "camera",
+			"t_start": 0.0,
+			"t_end": 3.5,
+			"pos": [-4.0, 4.5, 11.0],
+			"pos_end": [12.0, 3.2, 6.0],
+			"look_at": "guard_01",
+			"fov": 62.0,
+			"fov_end": 48.0,
+			"smooth": true,
+			"shake": 0.0
+		},
+		{
+			"type": "camera",
+			"t_start": 3.5,
+			"t_end": 6.5,
+			"pos": [4.0, 1.5, 2.2],
+			"pos_end": [4.8, 1.8, -0.4],
+			"look_at": "guard_01",
+			"fov": 48.0,
+			"fov_end": 42.0,
+			"smooth": true,
+			"shake": 0.0
+		},
+		{
+			"type": "animation",
+			"t_start": 0.4,
+			"actor_id": "guard_01",
+			"clip": "patrol_bob",
+			"speed": 1.0
+		},
+		{
+			"type": "dialogue",
+			"t_start": 4.2,
+			"file": "dlg_guard_intro.json"
+		}
+	]
+}

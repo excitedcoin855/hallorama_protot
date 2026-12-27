@@ -1,0 +1,109 @@
+{
+	"templates": [
+		{
+			"id": "tpl_street_guard",
+			"name": "Street Guard",
+			"role": "guard",
+			"model": "primitive_npc_capsule",
+			"texture": "npc",
+			"hostility": "neutral",
+			"movement_mode": "patrol",
+			"hp": 100.0,
+			"max_hp": 100.0,
+			"move_speed": 3.8,
+			"damage": 10.0,
+			"scale": 1.0,
+			"tint": [
+				0.88,
+				0.82,
+				0.68
+			],
+			"dialogue": "dlg_guard_intro.json",
+			"notes": "Baseline patrolling guard linked to starter intro dialogue."
+		},
+		{
+			"id": "tpl_royal_knight",
+			"name": "Royal Knight",
+			"role": "enemy",
+			"model": "primitive_npc_capsule",
+			"texture": "npc",
+			"hostility": "hostile",
+			"movement_mode": "guard_look",
+			"hp": 180.0,
+			"max_hp": 180.0,
+			"move_speed": 3.2,
+			"damage": 18.0,
+			"scale": 1.15,
+			"tint": [
+				0.58,
+				0.72,
+				0.92
+			],
+			"dialogue": "",
+			"notes": "Heavy armored defender for castle_keep encounters."
+		},
+		{
+			"id": "tpl_cyber_drone",
+			"name": "Cyber Drone",
+			"role": "scout",
+			"model": "primitive_npc_capsule",
+			"texture": "npc",
+			"hostility": "hostile",
+			"movement_mode": "patrol",
+			"hp": 60.0,
+			"max_hp": 60.0,
+			"move_speed": 5.5,
+			"damage": 8.0,
+			"scale": 0.78,
+			"tint": [
+				0.28,
+				0.94,
+				0.98
+			],
+			"dialogue": "",
+			"notes": "Fast agile scout unit for cyber_alley scenarios."
+		},
+		{
+			"id": "tpl_friendly_guide",
+			"name": "Friendly Guide",
+			"role": "ally",
+			"model": "primitive_npc_capsule",
+			"texture": "npc",
+			"hostility": "friendly",
+			"movement_mode": "follow",
+			"hp": 120.0,
+			"max_hp": 120.0,
+			"move_speed": 4.2,
+			"damage": 0.0,
+			"scale": 1.0,
+			"tint": [
+				0.36,
+				0.92,
+				0.56
+			],
+			"dialogue": "dlg_guard_intro.json",
+			"notes": "Helpful companion that follows the player."
+		},
+		{
+			"id": "tpl_arena_boss",
+			"name": "Arena Boss",
+			"role": "boss",
+			"model": "primitive_npc_capsule",
+			"texture": "npc",
+			"hostility": "hostile",
+			"movement_mode": "guard_look",
+			"hp": 400.0,
+			"max_hp": 400.0,
+			"move_speed": 3.5,
+			"damage": 25.0,
+			"scale": 1.55,
+			"tint": [
+				0.96,
+				0.34,
+				0.32
+			],
+			"dialogue": "",
+			"notes": "Large high-HP boss template for climactic fights."
+		}
+	]
+}

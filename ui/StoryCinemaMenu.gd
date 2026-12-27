@@ -13,12 +13,15 @@ var _ghost_chk: CheckBox = null
 var _cinema_runner: CinemaRunner = null
 var _camera_rig: CameraRig = null
 var _updating_scrubber: bool = false
+var _tabs: TabContainer = null
+var _mission_section: MissionBuilderSection = null
+var _cutscene_section: CutsceneBuilderSection = null
 
 func setup(cinema_runner: CinemaRunner, camera_rig: CameraRig) -> void:
 	_cinema_runner = cinema_runner
 	_camera_rig = camera_rig
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	custom_minimum_size = Vector2(920.0, 500.0)
+	custom_minimum_size = Vector2(920.0, 520.0)
 	UITheme.style_panel(self, Color(0.72, 0.45, 0.98, 0.9))
 	_build_ui()
 	_rebuild_graph()
@@ -34,13 +37,40 @@ func _build_ui() -> void:
 	add_child(root_vbox)
 
 	var title: Label = Label.new()
-	title.text = "F3 — Story Graph & Real-Time Cinema Builder"
+	title.text = "F3 — Story Graph, Missions & Live Cutscenes"
 	root_vbox.add_child(title)
 
+	_tabs = TabContainer.new()
+	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	root_vbox.add_child(_tabs)
+
 	var split: HSplitContainer = HSplitContainer.new()
+	split.name = "Story Graph"
 	split.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	split.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	root_vbox.add_child(split)
+	_tabs.add_child(split)
+
+	_mission_section = MissionBuilderSection.new()
+	_mission_section.name = "Missions"
+	_tabs.add_child(_mission_section)
+	_mission_section.setup()
+	_mission_section.open_cutscene_requested.connect(func(cs_file: String) -> void:
+		if _cutscene_section != null:
+			_cutscene_section.select_cutscene(cs_file)
+		if _tabs != null:
+			_tabs.current_tab = 2
+	)
+
+	_cutscene_section = CutsceneBuilderSection.new()
+	_cutscene_section.name = "Cutscenes"
+	_tabs.add_child(_cutscene_section)
+	_cutscene_section.setup(_cinema_runner, _camera_rig)
+	_cutscene_section.cutscenes_changed.connect(func() -> void:
+		_refresh_cinema_dropdowns()
+		if _mission_section != null:
+			_mission_section.refresh_all()
+	)
 
 	# Left pane: Story Graph
 	var left: VBoxContainer = VBoxContainer.new()
@@ -247,6 +277,10 @@ func _on_connection_request(from_node: StringName, _from_port: int, to_node: Str
 func refresh_all() -> void:
 	_rebuild_graph()
 	_refresh_cinema_dropdowns()
+	if _mission_section != null:
+		_mission_section.refresh_all()
+	if _cutscene_section != null:
+		_cutscene_section.refresh_all()
 
 func _refresh_cinema_dropdowns() -> void:
 	if _cutscene_opt != null:

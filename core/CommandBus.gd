@@ -31,10 +31,14 @@ signal workspace_save_requested(ws_name: String, author: String, note: String)
 signal workspace_load_requested(ws_name: String)
 signal workspace_merge_requested(ws_name: String, strategy: String)
 signal dialogue_requested(dialogue_id: String)
+signal mission_start_requested(mission_id: String)
+signal mission_complete_requested(mission_id: String)
+signal mission_reset_requested()
+signal missions_updated()
 
 const VALID_HOSTILITY: Array[String] = ["hostile", "neutral", "friendly", "attracted"]
 const VALID_MOVEMENT_MODES: Array[String] = ["static", "guard_look", "patrol", "follow"]
-const VALID_GRAPHICS: Array[String] = ["ps2", "high", "wireframe"]
+const VALID_GRAPHICS: Array[String] = ["potato", "ps2", "balanced", "high", "ultra", "wireframe"]
 const VALID_CAMERA_MODES: Array[String] = ["third_person", "first_person"]
 
 const MAX_SEEN_IDS: int = 512
@@ -118,6 +122,15 @@ func execute(cmd: Dictionary) -> bool:
 			ok = _cmd_merge_workspace(cmd)
 		"play_dialogue":
 			ok = _cmd_play_dialogue(cmd)
+		"start_mission":
+			ok = _cmd_start_mission(cmd)
+		"complete_mission":
+			ok = _cmd_complete_mission(cmd)
+		"reset_missions":
+			mission_reset_requested.emit()
+			ok = true
+		"spawn_template":
+			ok = _cmd_spawn_template(cmd)
 		"undo":
 			ok = undo_last()
 			return ok
@@ -271,11 +284,33 @@ func _cmd_set_graphics(cmd: Dictionary) -> bool:
 	if not VALID_GRAPHICS.has(preset):
 		push_warning("CommandBus: invalid graphics preset '%s'" % preset)
 		return false
+	var preset_changed: bool = (preset != str(StateRegistry.graphics.get("preset", "high")))
 	StateRegistry.graphics["preset"] = preset
+	if preset_changed and GraphicsManager.PRESET_PROFILES.has(preset) and not cmd.has("keep_overrides"):
+		var prof: Dictionary = GraphicsManager.PRESET_PROFILES[preset] as Dictionary
+		for pk: Variant in prof.keys():
+			if not cmd.has(pk) and str(pk) != "fog_density":
+				StateRegistry.graphics[str(pk)] = prof[pk]
 	if cmd.has("vertex_snap_res"):
 		StateRegistry.graphics["vertex_snap_res"] = clampf(float(cmd["vertex_snap_res"]), 32.0, 640.0)
 	if cmd.has("color_depth"):
 		StateRegistry.graphics["color_depth"] = clampf(float(cmd["color_depth"]), 4.0, 256.0)
+	if cmd.has("render_scale"):
+		StateRegistry.graphics["render_scale"] = clampf(float(cmd["render_scale"]), 0.35, 1.35)
+	if cmd.has("texture_mode"):
+		StateRegistry.graphics["texture_mode"] = str(cmd["texture_mode"])
+	if cmd.has("view_distance"):
+		StateRegistry.graphics["view_distance"] = clampf(float(cmd["view_distance"]), 30.0, 500.0)
+	if cmd.has("shadows_enabled"):
+		StateRegistry.graphics["shadows_enabled"] = bool(cmd["shadows_enabled"])
+	if cmd.has("ao_enabled"):
+		StateRegistry.graphics["ao_enabled"] = bool(cmd["ao_enabled"])
+	if cmd.has("glow_enabled"):
+		StateRegistry.graphics["glow_enabled"] = bool(cmd["glow_enabled"])
+	if cmd.has("fog_enabled"):
+		StateRegistry.graphics["fog_enabled"] = bool(cmd["fog_enabled"])
+	if cmd.has("fps_cap"):
+		StateRegistry.graphics["fps_cap"] = clampi(int(cmd["fps_cap"]), 0, 240)
 	prev_gfx["action"] = "set_graphics"
 	_push_undo(prev_gfx)
 	graphics_preset_changed.emit(preset)
@@ -474,3 +509,27 @@ func _cmd_play_dialogue(cmd: Dictionary) -> bool:
 		return false
 	dialogue_requested.emit(did)
 	return true
+
+func _cmd_start_mission(cmd: Dictionary) -> bool:
+	var mid: String = str(cmd.get("mission_id", cmd.get("id", "")))
+	if mid.strip_edges().is_empty():
+		return false
+	mission_start_requested.emit(mid)
+	return true
+
+func _cmd_complete_mission(cmd: Dictionary) -> bool:
+	var mid: String = str(cmd.get("mission_id", cmd.get("id", "")))
+	mission_complete_requested.emit(mid)
+	return true
+
+func _cmd_spawn_template(cmd: Dictionary) -> bool:
+	var tid: String = str(cmd.get("template_id", cmd.get("id", "")))
+	if tid.strip_edges().is_empty():
+		return false
+	var pos: Vector3 = StateRegistry.arr_to_vec3(cmd.get("pos", StateRegistry.player_telemetry.get("pos", [0.0, 0.0, 2.0])))
+	var custom_id: String = str(cmd.get("entity_id", ""))
+	var spawn_cmd: Dictionary = CharacterTemplateStore.build_spawn_command(tid, pos, custom_id)
+	if spawn_cmd.is_empty():
+		push_warning("CommandBus: template '%s' not found" % tid)
+		return false
+	return _cmd_spawn_entity(spawn_cmd)
