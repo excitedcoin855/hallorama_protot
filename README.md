@@ -19,16 +19,24 @@ godot --path .      # or: prime-run godot --path . (hybrid NVIDIA)
 
 > **Troubleshooting a blank screen:** On a fresh clone (before `.godot/` exists), running `godot --path .` directly without `--import` fails to find `class_name` scripts. Running `./run.sh` or `godot --headless --path . --import` fixes it. If Vulkan has driver issues, run `./run.sh --rendering-driver opengl3`.
 
-### One-Click Launcher & Standalone Executables (`.x86_64` / `.exe`)
+### Using It Like an App & Easy Updating (`VERSION` + `./update.sh`)
 ```bash
-# Install clickable Linux app menu icon (+ optional Desktop shortcut):
+# Install clickable Linux app menu icons (+ optional Desktop shortcut):
 ./install-desktop.sh --desktop
+# This adds TWO entries to your app launcher:
+#   • Hallorama Protot         — launches the engine with one click
+#   • Update Hallorama Protot  — pulls latest main, rebuilds Godot cache & verifies
+
+# Or update / check from the terminal anytime:
+./update.sh --check          # check if newer commits exist (no changes)
+./update.sh                  # auto-stash edits, pull main, --import, ./verify.sh
 
 # Export standalone binaries (root project OR an individual game from games/<slug>/):
 ./export.sh linux [game_slug]      # -> dist/<name>-linux/<name>.x86_64
 ./export.sh windows [game_slug]    # -> dist/<name>-windows/<name>.exe
 ./export.sh all [game_slug]
 ```
+> Your custom games inside `games/*` and `state/active_game.json` are gitignored, so running `./update.sh` never overwrites them. You can also click **`Check Updates`** inside **`F10` (Multi-Game Hub)** to see your version and whether updates are waiting.
 *(No local export templates? Run the **"Build Executables (.exe & Linux)"** workflow from the GitHub Actions tab to download ready-made Windows `.exe` and Linux `.x86_64` zips.)*
 
 Run the automated headless verification suite (JSON check + import/parse + shader compile + 120-frame scene boot + integration smoke suite):
@@ -40,6 +48,7 @@ Run the automated headless verification suite (JSON check + import/parse + shade
 ## Controls & Menus
 
 - `WASD` move · `Space` jump · `Mouse` look · `Left Click` melee attack · `Right Click` parry (`0.35s` bonus hitstop/knockback/damage)
+- `E` **Talk** to nearby NPC with a linked dialogue (e.g., walk near `guard_01` for `[E] Talk to guard_01`)
 - `V` toggle **3rd Person ↔ 1st Person** camera
 - `P` toggle **Photo Mode** (freezes world, mouse orbit, scroll-wheel zoom)
 - `G` trigger **Groundbreak** radial shockwave
@@ -51,14 +60,14 @@ Run the automated headless verification suite (JSON check + import/parse + shade
 | :--- | :--- | :--- |
 | `F1` | Dev Menu | Asset spawner (primitives + runtime `.glb`/`.gltf`), **Filter Search**, **Save/Spawn Prefabs**, **Duplicate / Bring Here**, **Grid Snap (1m) + `R` 45° Rotate**, Select / Waypoint / Delete raycasts, Hostility & Movement Mode inspector, **Region Switcher**, Snapshots |
 | `F2` | Feel & Triggers | **1-Click Feel Presets** (`Snappy`, `Heavy`, `Retro`, `Action`) + live sliders (`hitstop_ms`, `knockback`, `ragdoll_blend`, `turn_inertia`, `fluid_drag`) + Event Trigger dropdown table |
-| `F3` | Story Graph & Cinema | `GraphEdit` node linker (cycles allowed), Dry-Run Validator, **Advance Story** live runner, camera capture, scrubber, 3D ghost paths, `"audio"` track playback, hot-reload |
+| `F3` | Story Graph & Cinema | `GraphEdit` node linker (cycles allowed), Dry-Run Validator, **Advance Story** live runner, **Dialogue Picker (`dialogues/`)**, camera capture, scrubber, 3D ghost paths, `"audio"` track playback, hot-reload |
 | `F4` | Graphics & Camera | Live **`PS2`** / **`HIGH`** / **`WIREFRAME`** shader swapper + 1P/3P, Photo Mode, **Fullscreen**, and **FPS** toggles |
 | `F6` | Command Console & WS | Live command history, Undo, raw JSON command execution, `StateRegistry` snapshot inspector, optional WebSocket bridge (`ws://127.0.0.1:8765`), and **LAN Co-op (`ENetMultiplayerPeer` `:24567`)** |
 | `F7` | **Collab & Workspaces** | Store separate work layers in `state/workspaces/*.json`, diff vs `main`, 3-way merge (`abort_on_conflict`, `keep_both`, `theirs`, `ours`), and **Export AI Brief** (`bridge/collab_report.json`) |
 | `F8` | **Files, Import & Game Setup** | **Import File(s) / Folder** (`FileDialog`) or **drag-and-drop** onto the window to auto-sort into the **active game's** folders, browse/open folders, spawn models/prefabs, and edit `game_config.json`. Press **`Tab`** for clean Play Mode. |
-| `F10` | **Multi-Game Hub** | Create, switch, duplicate, open, or delete **isolated games** under `games/<game_slug>/` with starter templates (`sandbox`, `castle_rpg`, `cyber_action`, `blank`) and **tailored folder needs** checkboxes. |
+| `F10` | **Multi-Game Hub** | Create, switch, duplicate, open, or delete **isolated games** under `games/<game_slug>/` with starter templates (`sandbox`, `castle_rpg`, `cyber_action`, `blank`), **tailored folder needs** checkboxes, and **`Check Updates`**. |
 
-> **Easy Navigation:** All menus are clickable buttons right in the top bar — no need to memorize F-keys! Press **`Ctrl+K`** anytime to open the Quick Action Palette and type commands like `ps2`, `photo`, `games`, `import`, `save`, `slam`, `play`, or `fps`.
+> **Easy Navigation:** All menus are clickable buttons right in the top bar — no need to memorize F-keys! Press **`Ctrl+K`** anytime to open the Quick Action Palette and type commands like `ps2`, `photo`, `games`, `import`, `save`, `slam`, `play`, `fps`, `talk`, or `help`.
 
 ## Multi-Person & AI Collaboration (`./collab.sh` + `F7`)
 

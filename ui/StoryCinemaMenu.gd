@@ -6,6 +6,7 @@ var _validation_label: Label = null
 var _cutscene_opt: OptionButton = null
 var _clip_opt: OptionButton = null
 var _actor_opt: OptionButton = null
+var _dialogue_opt: OptionButton = null
 var _scrubber: HSlider = null
 var _time_label: Label = null
 var _ghost_chk: CheckBox = null
@@ -163,6 +164,26 @@ func _build_ui() -> void:
 	btn_refresh.pressed.connect(_refresh_cinema_dropdowns)
 	right.add_child(btn_refresh)
 
+	right.add_child(HSeparator.new())
+	var dlg_lbl: Label = Label.new()
+	dlg_lbl.text = "Dialogue File (dialogues/):"
+	right.add_child(dlg_lbl)
+	var dlg_row: HBoxContainer = HBoxContainer.new()
+	_dialogue_opt = OptionButton.new()
+	_dialogue_opt.name = "DialogueOpt"
+	_dialogue_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for dname: String in DialogueStore.list_dialogues():
+		_dialogue_opt.add_item(dname)
+	dlg_row.add_child(_dialogue_opt)
+	var btn_dlg: Button = Button.new()
+	btn_dlg.text = "Talk"
+	btn_dlg.pressed.connect(func() -> void:
+		if _dialogue_opt != null and _dialogue_opt.item_count > 0:
+			CommandBus.execute({"action": "play_dialogue", "dialogue_id": _dialogue_opt.get_item_text(_dialogue_opt.selected)})
+	)
+	dlg_row.add_child(btn_dlg)
+	right.add_child(dlg_row)
+
 	split.add_child(right)
 
 func _add_node(node_type: String) -> void:
@@ -223,6 +244,10 @@ func _on_connection_request(from_node: StringName, _from_port: int, to_node: Str
 		"to_id": str(to_node),
 	})
 
+func refresh_all() -> void:
+	_rebuild_graph()
+	_refresh_cinema_dropdowns()
+
 func _refresh_cinema_dropdowns() -> void:
 	if _cutscene_opt != null:
 		_cutscene_opt.clear()
@@ -237,6 +262,10 @@ func _refresh_cinema_dropdowns() -> void:
 		for e: Dictionary in StateRegistry.get_entity_list():
 			if str(e.get("category", "")) == "character":
 				_actor_opt.add_item(str(e.get("id", "")))
+	if _dialogue_opt != null:
+		_dialogue_opt.clear()
+		for dname: String in DialogueStore.list_dialogues():
+			_dialogue_opt.add_item(dname)
 
 func _on_capture_camera() -> void:
 	if _camera_rig == null or _cutscene_opt.item_count == 0:

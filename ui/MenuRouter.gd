@@ -15,6 +15,11 @@ var _status_hud: Label = null
 var _crosshair: ColorRect = null
 var _palette_panel: PanelContainer = null
 var _palette_input: LineEdit = null
+var _interact_panel: PanelContainer = null
+var _interact_label: Label = null
+var _nearest_dialogue_id: String = ""
+var _nearest_entity_id: String = ""
+var _dialogue_open: bool = false
 var _hud_timer: float = 0.0
 var _dev_menu: DevMenu = null
 var _feel_menu: FeelTriggerMenu = null
@@ -156,6 +161,24 @@ func setup(
 	_crosshair.offset_bottom = 3.0
 	add_child(_crosshair)
 
+	# Bottom-center proximity interact prompt ([E] Talk)
+	_interact_panel = PanelContainer.new()
+	_interact_panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_interact_panel.anchor_left = 0.5
+	_interact_panel.anchor_right = 0.5
+	_interact_panel.anchor_top = 1.0
+	_interact_panel.anchor_bottom = 1.0
+	_interact_panel.offset_left = -150.0
+	_interact_panel.offset_right = 150.0
+	_interact_panel.offset_top = -94.0
+	_interact_panel.offset_bottom = -58.0
+	_interact_panel.visible = false
+	UITheme.style_pill(_interact_panel)
+	_interact_label = Label.new()
+	_interact_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_interact_panel.add_child(_interact_label)
+	add_child(_interact_panel)
+
 	_register_panel("F1", dev_menu)
 	_register_panel("F2", feel_menu)
 	_register_panel("F3", story_menu)
@@ -180,7 +203,7 @@ func setup(
 	UITheme.style_panel(help_panel, Color(0.55, 0.72, 0.98, 0.95))
 	var h_lbl: Label = Label.new()
 	h_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	h_lbl.text = "QUICK CONTROLS & WORKFLOW\n• Move: WASD  |  Jump: Space  |  Attack: Left Click  |  Parry: Right Click\n• Camera: V (1st/3rd Person)  |  P (Photo Mode + Scroll Zoom)  |  G (Groundbreak)\n• Play Mode: Tab (hides editor UI)  |  Undo: Ctrl+Z  |  Quick Actions: Ctrl+K\n• Menus: F1 Dev/Prefabs · F2 Feel/Triggers · F3 Story/Cinema · F4 Graphics · F6 Console/WS/Co-op · F7 Collab · F8 Import/Game Setup · F10 Multi-Game Hub\n• Drag & drop models/textures/audio/JSON onto the window to auto-sort into the active game's folders.\n• Export a game: ./export.sh linux <slug>  or  ./export.sh windows <slug>"
+	h_lbl.text = "QUICK CONTROLS & WORKFLOW\n• Move: WASD  |  Jump: Space  |  Attack: Left Click  |  Parry: Right Click  |  Talk: E\n• Camera: V (1st/3rd Person)  |  P (Photo Mode + Scroll Zoom)  |  G (Groundbreak)\n• Play Mode: Tab (hides editor UI)  |  Undo: Ctrl+Z  |  Quick Actions: Ctrl+K\n• Menus: F1 Dev/Prefabs · F2 Feel/Triggers · F3 Story/Cinema · F4 Graphics · F6 Console/WS/Co-op · F7 Collab · F8 Import/Game Setup · F10 Multi-Game Hub\n• Drag & drop models/textures/audio/JSON onto the window to auto-sort into the active game's folders.\n• Update anytime: ./update.sh  (or click 'Update Hallorama Protot')\n• Export a game: ./export.sh linux <slug>  or  ./export.sh windows <slug>"
 	help_panel.add_child(h_lbl)
 	_register_panel("HELP", help_panel)
 
@@ -291,6 +314,8 @@ func refresh_after_game_switch(display_title: String) -> void:
 		_dev_menu.refresh_entities()
 	if _feel_menu != null:
 		_feel_menu.rebuild_trigger_table()
+	if _story_menu != null:
+		_story_menu.refresh_all()
 	if _collab_menu != null:
 		_collab_menu.refresh_workspaces()
 	if _import_menu != null:
@@ -299,6 +324,11 @@ func refresh_after_game_switch(display_title: String) -> void:
 		_games_menu.refresh_games()
 	show_toast("Switched game -> %s" % display_title, 3.0)
 	_refresh_status_hud()
+
+func set_dialogue_open(is_open: bool) -> void:
+	_dialogue_open = is_open
+	_refresh_interact_prompt()
+	_update_mouse_mode()
 
 func show_toast(msg: String, duration: float = 3.2) -> void:
 	if _toast_panel == null or _toast_label == null:
@@ -331,7 +361,45 @@ func _on_files_dropped(files: PackedStringArray) -> void:
 			_dev_menu.refresh_assets()
 		show_toast("Dropped & imported %d item(s)." % files.size())
 
+func _refresh_interact_prompt() -> void:
+	_nearest_dialogue_id = ""
+	_nearest_entity_id = ""
+	if _interact_panel == null or _interact_label == null:
+		return
+	var ui_busy: bool = _dialogue_open or (not _active_key.is_empty()) or (_palette_panel != null and _palette_panel.visible)
+	if ui_busy:
+		_interact_panel.visible = false
+		return
+
+	var p_arr: Array = StateRegistry.player_telemetry.get("pos", [0.0, 0.0, 0.0])
+	var p_pos: Vector3 = Vector3(float(p_arr[0]), float(p_arr[1]), float(p_arr[2])) if p_arr.size() >= 3 else Vector3.ZERO
+	var best_dist: float = 3.8
+	for ent: Dictionary in StateRegistry.get_entity_list():
+		if str(ent.get("category", "")) != "character":
+			continue
+		if bool(ent.get("defeated", false)):
+			continue
+		var dlg_id: String = str(ent.get("dialogue", "")).strip_edges()
+		if dlg_id.is_empty():
+			continue
+		var e_arr: Array = ent.get("pos", [])
+		if e_arr.size() < 3:
+			continue
+		var e_pos: Vector3 = Vector3(float(e_arr[0]), float(e_arr[1]), float(e_arr[2]))
+		var d: float = p_pos.distance_to(e_pos)
+		if d <= best_dist:
+			best_dist = d
+			_nearest_dialogue_id = dlg_id
+			_nearest_entity_id = str(ent.get("id", "NPC"))
+
+	if not _nearest_dialogue_id.is_empty():
+		_interact_label.text = "[E] Talk to %s" % _nearest_entity_id
+		_interact_panel.visible = true
+	else:
+		_interact_panel.visible = false
+
 func _refresh_status_hud() -> void:
+	_refresh_interact_prompt()
 	if _status_hud == null:
 		return
 	var pt: Dictionary = StateRegistry.player_telemetry
@@ -389,14 +457,15 @@ func close_all() -> void:
 	_update_mouse_mode()
 
 func _update_mouse_mode() -> void:
+	var want_visible: bool = (not _active_key.is_empty()) or (_palette_panel != null and _palette_panel.visible) or _dialogue_open
 	if _crosshair != null:
-		_crosshair.visible = _active_key.is_empty() and (_palette_panel == null or not _palette_panel.visible)
+		_crosshair.visible = not want_visible
 	if DisplayServer.get_name() == "headless":
 		return
-	if _active_key.is_empty() and (_palette_panel == null or not _palette_panel.visible):
-		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
-	else:
+	if want_visible:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
 func _is_typing_in_ui() -> bool:
 	var vp: Viewport = get_viewport()
@@ -445,6 +514,10 @@ func _unhandled_input(event: InputEvent) -> void:
 			show_toast("Reset world to state/region.json")
 		KEY_F10:
 			toggle_panel("F10")
+		KEY_E:
+			if not _is_typing_in_ui() and not _dialogue_open and not _nearest_dialogue_id.is_empty():
+				CommandBus.execute({"action": "play_dialogue", "dialogue_id": _nearest_dialogue_id})
+				get_viewport().set_input_as_handled()
 		KEY_TAB:
 			if not _is_typing_in_ui():
 				set_play_mode(not _play_mode)

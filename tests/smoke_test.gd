@@ -324,6 +324,16 @@ func _ready() -> void:
 	_assert(not dlg_ui.visible, "DialogueOverlay closes cleanly on empty next")
 	dlg_ui.queue_free()
 
+	# 15. VERSION file & guard_01 proximity dialogue reference
+	var ver_str: String = _read_raw("res://VERSION").strip_edges()
+	_assert(not ver_str.is_empty(), "VERSION file present and non-empty")
+	var reg_check: Dictionary = Persistence.load_region_snapshot(Persistence.REGION_PATH)
+	var guard_has_dlg: bool = false
+	for ent_v: Variant in (reg_check.get("entities", []) as Array):
+		if ent_v is Dictionary and str((ent_v as Dictionary).get("id", "")) == "guard_01":
+			guard_has_dlg = str((ent_v as Dictionary).get("dialogue", "")) == "dlg_guard_intro.json"
+	_assert(guard_has_dlg, "guard_01 links to dlg_guard_intro.json for [E] Talk")
+
 	bridge.queue_free()
 
 	# Restore clean files

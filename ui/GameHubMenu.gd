@@ -93,6 +93,11 @@ func _build_ui() -> void:
 	btn_ref.text = "Refresh"
 	btn_ref.pressed.connect(refresh_games)
 	extra_row.add_child(btn_ref)
+
+	var btn_upd: Button = Button.new()
+	btn_upd.text = "Check Updates"
+	btn_upd.pressed.connect(_on_check_updates)
+	extra_row.add_child(btn_upd)
 	list_tab.add_child(extra_row)
 
 	# --- TAB 2: New Game Wizard ---
@@ -250,3 +255,20 @@ func _on_delete_selected() -> void:
 		if was_active:
 			game_switched.emit("", "Hallorama Protot (Root)")
 		_status_label.text = "Deleted game '%s'." % slug
+
+func _on_check_updates() -> void:
+	var ver_abs: String = Persistence.resolve_root_path("res://VERSION")
+	var cur_ver: String = "dev"
+	if FileAccess.file_exists(ver_abs):
+		var vf: FileAccess = FileAccess.open(ver_abs, FileAccess.READ)
+		if vf != null:
+			cur_ver = vf.get_as_text().strip_edges()
+			vf.close()
+	var script_abs: String = Persistence.resolve_root_path("res://update.sh")
+	var out: Array = []
+	var rc: int = OS.execute("bash", [script_abs, "--check"], out, true)
+	if rc == 0 and not out.is_empty():
+		var lines: PackedStringArray = str(out[0]).split("\n", false)
+		_status_label.text = "v%s — %s" % [cur_ver, lines[lines.size() - 1] if not lines.is_empty() else "Checked."]
+	else:
+		_status_label.text = "v%s — Run ./update.sh in terminal to check/install updates." % cur_ver

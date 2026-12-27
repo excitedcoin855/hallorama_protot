@@ -35,6 +35,7 @@
 			"rot_y": 90.0,
 			"hostility": "neutral",
 			"movement_mode": "patrol",
+			"dialogue": "dlg_guard_intro.json",
 			"waypoints": [
 				[5.0, 0.0, -3.0],
 				[11.0, 0.0, -3.0],

@@ -140,6 +140,8 @@ func _ready() -> void:
 	dlg_overlay.name = "DialogueOverlay"
 	_menu_router.add_child(dlg_overlay)
 	dlg_overlay.setup(_player)
+	dlg_overlay.dialogue_opened.connect(func(_id: String) -> void: _menu_router.set_dialogue_open(true))
+	dlg_overlay.dialogue_closed.connect(func(_id: String) -> void: _menu_router.set_dialogue_open(false))
 	if bool(game_cfg.get("hide_editor_hud_on_play", false)):
 		_menu_router.set_play_mode(true)
 

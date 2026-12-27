@@ -100,5 +100,6 @@ Valid `event_name` values: `"on_enter"`, `"on_hit"`, `"on_kill"`, `"on_anim_fram
 - `V`: Toggle `first_person` / `third_person` camera
 - `P`: Toggle Photo Mode (`freeze_and_orbit`, mouse wheel zoom)
 - `G`: Trigger Groundbreak radial shockwave
+- `E`: **Talk** to nearby NPC with a linked `dialogue` JSON (`play_dialogue`)
 - `Ctrl+Z`: Undo last undoable command via `CommandBus`
 - `WASD` + `Space` + `Left Click` / `Right Click`: Move, Jump, Attack / Parry Window
