@@ -1,0 +1,19 @@
+{
+	"nodes": [
+		{
+			"id": "m_01",
+			"type": "mission",
+			"title": "Infiltrate Sandbox",
+			"pos": [80, 120],
+			"next": ["cs_01"]
+		},
+		{
+			"id": "cs_01",
+			"type": "cutscene",
+			"title": "Ambush Reveal",
+			"file": "cs_ambush.json",
+			"pos": [420, 120],
+			"next": ["m_01"]
+		}
+	]
+}

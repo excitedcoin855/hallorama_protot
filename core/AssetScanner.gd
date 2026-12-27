@@ -1,0 +1,120 @@
+class_name AssetScanner
+extends RefCounted
+
+const MODELS_DIR: String = "res://assets/models"
+const ANIMS_DIR: String = "res://assets/animations"
+const TEX_HIGH_DIR: String = "res://assets/textures/high"
+const TEX_PS2_DIR: String = "res://assets/textures/ps2"
+
+const PRIMITIVE_MODELS: Array[String] = [
+	"primitive_building_box",
+	"primitive_npc_capsule",
+	"primitive_fluid_zone",
+]
+
+static var _cached_high_tex: Texture2D = null
+static var _cached_ps2_tex: Texture2D = null
+
+static func scan_models() -> Array[String]:
+	var out: Array[String] = PRIMITIVE_MODELS.duplicate()
+	var scanned: Array[String] = _list_with_exts(MODELS_DIR, [".glb", ".gltf"])
+	for item: String in scanned:
+		if not out.has(item):
+			out.append(item)
+	return out
+
+static func scan_animations() -> Array[String]:
+	var out: Array[String] = _list_with_exts(ANIMS_DIR, [".glb", ".gltf", ".anim", ".tres", ".res"])
+	if out.is_empty():
+		out.append("idle_procedural")
+		out.append("patrol_bob")
+		out.append("attack_swing")
+	return out
+
+static func scan_textures_high() -> Array[String]:
+	return _list_with_exts(TEX_HIGH_DIR, [".png", ".jpg", ".jpeg", ".webp"])
+
+static func scan_textures_ps2() -> Array[String]:
+	return _list_with_exts(TEX_PS2_DIR, [".png", ".jpg", ".jpeg", ".webp"])
+
+static func load_texture_pair(base_name: String) -> Dictionary:
+	var high_tex: Texture2D = _try_load_tex("%s/%s.png" % [TEX_HIGH_DIR, base_name])
+	var ps2_tex: Texture2D = _try_load_tex("%s/%s.png" % [TEX_PS2_DIR, base_name])
+
+	if high_tex == null:
+		high_tex = get_fallback_high_texture()
+	if ps2_tex == null:
+		# Auto-fallback: shader samples albedo_ps2 with filter_nearest
+		ps2_tex = high_tex if high_tex != get_fallback_high_texture() else get_fallback_ps2_texture()
+
+	return {
+		"high": high_tex,
+		"ps2": ps2_tex,
+	}
+
+static func get_fallback_high_texture() -> Texture2D:
+	if _cached_high_tex != null:
+		return _cached_high_tex
+	var img: Image = Image.create(128, 128, false, Image.FORMAT_RGBA8)
+	for y: int in range(128):
+		for x: int in range(128):
+			var gx: int = (x / 16) % 2
+			var gy: int = (y / 16) % 2
+			var border: bool = (x % 32 == 0 or y % 32 == 0)
+			if border:
+				img.set_pixel(x, y, Color(0.24, 0.27, 0.31, 1.0))
+			elif gx == gy:
+				img.set_pixel(x, y, Color(0.72, 0.75, 0.79, 1.0))
+			else:
+				img.set_pixel(x, y, Color(0.58, 0.62, 0.67, 1.0))
+	img.generate_mipmaps()
+	_cached_high_tex = ImageTexture.create_from_image(img)
+	return _cached_high_tex
+
+static func get_fallback_ps2_texture() -> Texture2D:
+	if _cached_ps2_tex != null:
+		return _cached_ps2_tex
+	var img: Image = Image.create(32, 32, false, Image.FORMAT_RGBA8)
+	for y: int in range(32):
+		for x: int in range(32):
+			var gx: int = (x / 8) % 2
+			var gy: int = (y / 8) % 2
+			if gx == gy:
+				img.set_pixel(x, y, Color(0.68, 0.66, 0.60, 1.0))
+			else:
+				img.set_pixel(x, y, Color(0.45, 0.44, 0.40, 1.0))
+	_cached_ps2_tex = ImageTexture.create_from_image(img)
+	return _cached_ps2_tex
+
+static func _try_load_tex(res_path: String) -> Texture2D:
+	var abs_path: String = ProjectSettings.globalize_path(res_path)
+	if not FileAccess.file_exists(abs_path):
+		return null
+	if ResourceLoader.exists(res_path):
+		var res: Resource = ResourceLoader.load(res_path)
+		if res is Texture2D:
+			return res as Texture2D
+	var img: Image = Image.new()
+	if img.load(abs_path) == OK:
+		return ImageTexture.create_from_image(img)
+	return null
+
+static func _list_with_exts(res_dir: String, exts: Array[String]) -> Array[String]:
+	var out: Array[String] = []
+	var abs_dir: String = ProjectSettings.globalize_path(res_dir)
+	var dir: DirAccess = DirAccess.open(abs_dir)
+	if dir == null:
+		return out
+	dir.list_dir_begin()
+	var fname: String = dir.get_next()
+	while not fname.is_empty():
+		if not dir.current_is_dir():
+			var lower: String = fname.to_lower()
+			for ext: String in exts:
+				if lower.ends_with(ext):
+					out.append(fname)
+					break
+		fname = dir.get_next()
+	dir.list_dir_end()
+	out.sort()
+	return out

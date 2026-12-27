@@ -1,0 +1,22 @@
+{
+	"triggers": [
+		{
+			"id": "trig_guard_aggro",
+			"enabled": true,
+			"once": true,
+			"when": "on_hit",
+			"source": "player",
+			"target": "guard_01",
+			"condition": {
+				"field": "impact_force",
+				"op": "gte",
+				"value": 1.0
+			},
+			"then": "set_hostility",
+			"params": {
+				"entity_id": "guard_01",
+				"state": "hostile"
+			}
+		}
+	]
+}

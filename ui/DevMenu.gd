@@ -1,0 +1,324 @@
+class_name DevMenu
+extends PanelContainer
+
+enum EditMode { SPAWN, SELECT, ADD_WAYPOINT, DELETE }
+
+var current_mode: EditMode = EditMode.SPAWN
+var _asset_opt: OptionButton = null
+var _mode_label: Label = null
+var _selected_label: Label = null
+var _hostility_opt: OptionButton = null
+var _movement_opt: OptionButton = null
+var _status_label: Label = null
+var _entity_list_opt: OptionButton = null
+var _camera_rig: CameraRig = null
+
+func setup(camera_rig: CameraRig) -> void:
+	_camera_rig = camera_rig
+	mouse_filter = Control.MOUSE_FILTER_STOP
+	custom_minimum_size = Vector2(360.0, 0.0)
+	_build_ui()
+	CommandBus.entity_spawned.connect(_on_entities_changed)
+	CommandBus.entity_deleted.connect(_on_entity_deleted)
+	CommandBus.hostility_changed.connect(_on_hostility_changed)
+	CommandBus.movement_mode_changed.connect(_on_movement_changed)
+	refresh_entities()
+
+func _build_ui() -> void:
+	var vbox: VBoxContainer = VBoxContainer.new()
+	vbox.add_theme_constant_override("separation", 6)
+	add_child(vbox)
+
+	var title: Label = Label.new()
+	title.text = "F1 — Dev Menu (Spawner & NPCs)"
+	vbox.add_child(title)
+
+	# Asset selector
+	var asset_row: HBoxContainer = HBoxContainer.new()
+	var asset_lbl: Label = Label.new()
+	asset_lbl.text = "Asset:"
+	asset_row.add_child(asset_lbl)
+	_asset_opt = OptionButton.new()
+	_asset_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for model_name: String in AssetScanner.scan_models():
+		_asset_opt.add_item(model_name)
+	asset_row.add_child(_asset_opt)
+	vbox.add_child(asset_row)
+
+	# Mode buttons
+	var modes_row: HBoxContainer = HBoxContainer.new()
+	var btn_spawn: Button = Button.new()
+	btn_spawn.text = "Spawn"
+	btn_spawn.pressed.connect(func() -> void: _set_mode(EditMode.SPAWN))
+	modes_row.add_child(btn_spawn)
+
+	var btn_select: Button = Button.new()
+	btn_select.text = "Select"
+	btn_select.pressed.connect(func() -> void: _set_mode(EditMode.SELECT))
+	modes_row.add_child(btn_select)
+
+	var btn_wp: Button = Button.new()
+	btn_wp.text = "Waypoint"
+	btn_wp.pressed.connect(func() -> void: _set_mode(EditMode.ADD_WAYPOINT))
+	modes_row.add_child(btn_wp)
+
+	var btn_del: Button = Button.new()
+	btn_del.text = "Delete"
+	btn_del.pressed.connect(func() -> void: _set_mode(EditMode.DELETE))
+	modes_row.add_child(btn_del)
+	vbox.add_child(modes_row)
+
+	_mode_label = Label.new()
+	_mode_label.text = "Mode: SPAWN (Click world to place)"
+	vbox.add_child(_mode_label)
+
+	vbox.add_child(HSeparator.new())
+
+	# Entity picker
+	var sel_row: HBoxContainer = HBoxContainer.new()
+	var sel_lbl: Label = Label.new()
+	sel_lbl.text = "Entity:"
+	sel_row.add_child(sel_lbl)
+	_entity_list_opt = OptionButton.new()
+	_entity_list_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_entity_list_opt.item_selected.connect(_on_entity_dropdown_selected)
+	sel_row.add_child(_entity_list_opt)
+	vbox.add_child(sel_row)
+
+	_selected_label = Label.new()
+	_selected_label.text = "Selected: (none)"
+	vbox.add_child(_selected_label)
+
+	# Hostility selector
+	var host_row: HBoxContainer = HBoxContainer.new()
+	var host_lbl: Label = Label.new()
+	host_lbl.text = "Hostility:"
+	host_row.add_child(host_lbl)
+	_hostility_opt = OptionButton.new()
+	_hostility_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for h: String in CommandBus.VALID_HOSTILITY:
+		_hostility_opt.add_item(h)
+	_hostility_opt.item_selected.connect(_on_hostility_picked)
+	host_row.add_child(_hostility_opt)
+	vbox.add_child(host_row)
+
+	# Movement Mode selector
+	var mov_row: HBoxContainer = HBoxContainer.new()
+	var mov_lbl: Label = Label.new()
+	mov_lbl.text = "Movement:"
+	mov_row.add_child(mov_lbl)
+	_movement_opt = OptionButton.new()
+	_movement_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	for m: String in CommandBus.VALID_MOVEMENT_MODES:
+		_movement_opt.add_item(m)
+	_movement_opt.item_selected.connect(_on_movement_picked)
+	mov_row.add_child(_movement_opt)
+	vbox.add_child(mov_row)
+
+	var actions_row: HBoxContainer = HBoxContainer.new()
+	var btn_clear_wp: Button = Button.new()
+	btn_clear_wp.text = "Clear Waypoints"
+	btn_clear_wp.pressed.connect(_on_clear_waypoints)
+	actions_row.add_child(btn_clear_wp)
+
+	var btn_delete_sel: Button = Button.new()
+	btn_delete_sel.text = "Delete Selected"
+	btn_delete_sel.pressed.connect(_on_delete_selected)
+	actions_row.add_child(btn_delete_sel)
+	vbox.add_child(actions_row)
+
+	vbox.add_child(HSeparator.new())
+
+	# Snapshot buttons
+	var snap_row: HBoxContainer = HBoxContainer.new()
+	var btn_save: Button = Button.new()
+	btn_save.text = "Save Snapshot (F5)"
+	btn_save.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_save.pressed.connect(func() -> void:
+		CommandBus.execute({"action": "save_snapshot", "path": Persistence.REGION_PATH})
+		_status_label.text = "Saved region.json snapshot."
+	)
+	snap_row.add_child(btn_save)
+
+	var btn_reset: Button = Button.new()
+	btn_reset.text = "Reset (F9)"
+	btn_reset.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_reset.pressed.connect(func() -> void:
+		CommandBus.execute({"action": "load_snapshot", "path": Persistence.REGION_PATH})
+		_status_label.text = "Reloaded region.json snapshot."
+		refresh_entities()
+	)
+	snap_row.add_child(btn_reset)
+	vbox.add_child(snap_row)
+
+	_status_label = Label.new()
+	_status_label.text = "Ready."
+	vbox.add_child(_status_label)
+
+func _unhandled_input(event: InputEvent) -> void:
+	if not visible:
+		return
+	if event is InputEventMouseButton:
+		var mb: InputEventMouseButton = event as InputEventMouseButton
+		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
+			if get_viewport().gui_get_hovered_control() != null:
+				return
+			_handle_world_click(mb.position)
+
+func _handle_world_click(screen_pos: Vector2) -> void:
+	if _camera_rig == null or _camera_rig.get_camera() == null:
+		return
+	var cam: Camera3D = _camera_rig.get_camera()
+	var origin: Vector3 = cam.project_ray_origin(screen_pos)
+	var dir: Vector3 = cam.project_ray_normal(screen_pos)
+	var space: PhysicsDirectSpaceState3D = cam.get_world_3d().direct_space_state
+	var query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(origin, origin + dir * 200.0)
+	var hit: Dictionary = space.intersect_ray(query)
+	if hit.is_empty():
+		return
+
+	var hit_pos: Vector3 = hit.get("position", Vector3.ZERO)
+	var collider: Object = hit.get("collider", null)
+	var hit_id: String = ""
+	if collider is Node:
+		hit_id = str((collider as Node).get_meta("entity_id", ""))
+
+	match current_mode:
+		EditMode.SPAWN:
+			var model_name: String = _asset_opt.get_item_text(_asset_opt.selected)
+			var cat: String = "building"
+			if model_name.contains("npc"):
+				cat = "character"
+			elif model_name.contains("fluid"):
+				cat = "fluid"
+			var cmd: Dictionary = {
+				"action": "spawn_entity",
+				"category": cat,
+				"model": model_name,
+				"pos": StateRegistry.vec3_to_arr(hit_pos),
+				"rot_y": 0.0,
+			}
+			if cat == "building":
+				cmd["scale"] = [2.5, 2.5, 2.5]
+			elif cat == "fluid":
+				cmd["scale"] = [5.0, 2.0, 5.0]
+			else:
+				cmd["hostility"] = "neutral"
+				cmd["movement_mode"] = "static"
+				cmd["waypoints"] = []
+			if CommandBus.execute(cmd):
+				_status_label.text = "Spawned %s at %s" % [model_name, str(StateRegistry.vec3_to_arr(hit_pos))]
+		EditMode.SELECT:
+			if not hit_id.is_empty():
+				_select_entity(hit_id)
+		EditMode.ADD_WAYPOINT:
+			var eid: String = StateRegistry.selected_entity_id
+			if eid.is_empty() or not StateRegistry.has_entity(eid):
+				_status_label.text = "Select an NPC first to add waypoints."
+				return
+			var ent: Dictionary = StateRegistry.get_entity(eid)
+			var pts: Array = (ent.get("waypoints", []) as Array).duplicate(true)
+			pts.append(StateRegistry.vec3_to_arr(hit_pos))
+			CommandBus.execute({"action": "set_waypoints", "id": eid, "points": pts})
+			_status_label.text = "Added waypoint #%d to %s" % [pts.size(), eid]
+		EditMode.DELETE:
+			if not hit_id.is_empty():
+				CommandBus.execute({"action": "delete_entity", "id": hit_id})
+				_status_label.text = "Deleted %s" % hit_id
+
+func _set_mode(mode: EditMode) -> void:
+	current_mode = mode
+	match mode:
+		EditMode.SPAWN:
+			_mode_label.text = "Mode: SPAWN (Click world to place)"
+		EditMode.SELECT:
+			_mode_label.text = "Mode: SELECT (Click entity)"
+		EditMode.ADD_WAYPOINT:
+			_mode_label.text = "Mode: ADD WAYPOINT (Click ground)"
+		EditMode.DELETE:
+			_mode_label.text = "Mode: DELETE (Click entity)"
+
+func refresh_entities() -> void:
+	if _entity_list_opt == null:
+		return
+	_entity_list_opt.clear()
+	var list: Array[Dictionary] = StateRegistry.get_entity_list()
+	var select_idx: int = -1
+	for i: int in range(list.size()):
+		var eid: String = str(list[i].get("id", ""))
+		_entity_list_opt.add_item(eid)
+		if eid == StateRegistry.selected_entity_id:
+			select_idx = i
+	if select_idx >= 0:
+		_entity_list_opt.select(select_idx)
+		_refresh_inspector(StateRegistry.selected_entity_id)
+	elif list.size() > 0:
+		_entity_list_opt.select(0)
+		_select_entity(str(list[0].get("id", "")))
+	else:
+		_selected_label.text = "Selected: (none)"
+
+func _select_entity(eid: String) -> void:
+	StateRegistry.selected_entity_id = eid
+	_refresh_inspector(eid)
+
+func _refresh_inspector(eid: String) -> void:
+	var ent: Dictionary = StateRegistry.get_entity(eid)
+	if ent.is_empty():
+		_selected_label.text = "Selected: (none)"
+		return
+	var wp_count: int = (ent.get("waypoints", []) as Array).size() if ent.get("waypoints", []) is Array else 0
+	_selected_label.text = "Selected: %s [%s] (wps: %d)" % [eid, str(ent.get("category", "")), wp_count]
+	var h: String = str(ent.get("hostility", "neutral"))
+	var h_idx: int = CommandBus.VALID_HOSTILITY.find(h)
+	if h_idx >= 0:
+		_hostility_opt.select(h_idx)
+	var m: String = str(ent.get("movement_mode", "static"))
+	var m_idx: int = CommandBus.VALID_MOVEMENT_MODES.find(m)
+	if m_idx >= 0:
+		_movement_opt.select(m_idx)
+
+func _on_entity_dropdown_selected(idx: int) -> void:
+	var eid: String = _entity_list_opt.get_item_text(idx)
+	_select_entity(eid)
+
+func _on_hostility_picked(idx: int) -> void:
+	var eid: String = StateRegistry.selected_entity_id
+	if eid.is_empty():
+		return
+	var h: String = CommandBus.VALID_HOSTILITY[idx]
+	CommandBus.execute({"action": "set_hostility", "id": eid, "state": h})
+
+func _on_movement_picked(idx: int) -> void:
+	var eid: String = StateRegistry.selected_entity_id
+	if eid.is_empty():
+		return
+	var m: String = CommandBus.VALID_MOVEMENT_MODES[idx]
+	CommandBus.execute({"action": "set_movement_mode", "id": eid, "mode": m})
+
+func _on_clear_waypoints() -> void:
+	var eid: String = StateRegistry.selected_entity_id
+	if eid.is_empty():
+		return
+	CommandBus.execute({"action": "set_waypoints", "id": eid, "points": []})
+	_refresh_inspector(eid)
+
+func _on_delete_selected() -> void:
+	var eid: String = StateRegistry.selected_entity_id
+	if eid.is_empty():
+		return
+	CommandBus.execute({"action": "delete_entity", "id": eid})
+
+func _on_entities_changed(_data: Dictionary) -> void:
+	refresh_entities()
+
+func _on_entity_deleted(_eid: String) -> void:
+	refresh_entities()
+
+func _on_hostility_changed(eid: String, _state: String) -> void:
+	if eid == StateRegistry.selected_entity_id:
+		_refresh_inspector(eid)
+
+func _on_movement_changed(eid: String, _mode: String) -> void:
+	if eid == StateRegistry.selected_entity_id:
+		_refresh_inspector(eid)

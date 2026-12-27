@@ -1,0 +1,81 @@
+{
+	"timestamp": 1798391735,
+	"region_id": "sandbox_01",
+	"graphics_preset": "high",
+	"feel": {
+		"hitstop_ms": 55.0,
+		"knockback": 18.0,
+		"ragdoll_blend": 0.0,
+		"turn_inertia": 8.0,
+		"fluid_drag": 1.4
+	},
+	"player": {
+		"pos": [
+			0.0,
+			1.0,
+			6.0
+		],
+		"vel": [
+			0.0,
+			0.0,
+			0.0
+		],
+		"state": "IDLE",
+		"in_fluid": false
+	},
+	"active_story_node": "m_01",
+	"entities": [
+		{
+			"id": "ally_01",
+			"category": "character",
+			"pos": [
+				-2.0,
+				0.0,
+				-4.0
+			],
+			"hostility": "friendly",
+			"movement_mode": "guard_look"
+		},
+		{
+			"id": "base_01",
+			"category": "building",
+			"pos": [
+				12.0,
+				0.0,
+				-8.0
+			]
+		},
+		{
+			"id": "guard_01",
+			"category": "character",
+			"pos": [
+				5.0,
+				0.0,
+				-3.0
+			],
+			"hostility": "neutral",
+			"movement_mode": "patrol"
+		},
+		{
+			"id": "pool_01",
+			"category": "fluid",
+			"pos": [
+				-6.0,
+				0.0,
+				2.0
+			]
+		},
+		{
+			"id": "tower_01",
+			"category": "building",
+			"pos": [
+				-10.0,
+				0.0,
+				-12.0
+			]
+		}
+	],
+	"trigger_count": 1,
+	"recent_events": [],
+	"last_bridge_dispatched": 0
+}

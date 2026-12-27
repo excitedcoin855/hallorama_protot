@@ -1,0 +1,55 @@
+{
+	"region_id": "sandbox_01",
+	"entities": [
+		{
+			"id": "base_01",
+			"category": "building",
+			"model": "primitive_building_box",
+			"pos": [12.0, 0.0, -8.0],
+			"rot_y": 0.0,
+			"scale": [4.0, 3.0, 4.0]
+		},
+		{
+			"id": "tower_01",
+			"category": "building",
+			"model": "primitive_building_box",
+			"pos": [-10.0, 0.0, -12.0],
+			"rot_y": 25.0,
+			"scale": [2.5, 5.5, 2.5]
+		},
+		{
+			"id": "pool_01",
+			"category": "fluid",
+			"model": "primitive_fluid_zone",
+			"pos": [-6.0, 0.0, 2.0],
+			"rot_y": 0.0,
+			"scale": [6.0, 2.0, 6.0],
+			"fluid_density": 1.0,
+			"drag_coeff": 1.2
+		},
+		{
+			"id": "guard_01",
+			"category": "character",
+			"model": "primitive_npc_capsule",
+			"pos": [5.0, 0.0, -3.0],
+			"rot_y": 90.0,
+			"hostility": "neutral",
+			"movement_mode": "patrol",
+			"waypoints": [
+				[5.0, 0.0, -3.0],
+				[11.0, 0.0, -3.0],
+				[11.0, 0.0, 3.0]
+			]
+		},
+		{
+			"id": "ally_01",
+			"category": "character",
+			"model": "primitive_npc_capsule",
+			"pos": [-2.0, 0.0, -4.0],
+			"rot_y": 0.0,
+			"hostility": "friendly",
+			"movement_mode": "guard_look",
+			"waypoints": []
+		}
+	]
+}

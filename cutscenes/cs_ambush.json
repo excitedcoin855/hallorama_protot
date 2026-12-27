@@ -1,0 +1,39 @@
+{
+	"cutscene_id": "cs_ambush",
+	"duration": 5.0,
+	"tracks": [
+		{
+			"type": "camera",
+			"t_start": 0.0,
+			"t_end": 2.5,
+			"pos": [2.0, 2.8, 6.0],
+			"look_at": "guard_01",
+			"fov": 55.0
+		},
+		{
+			"type": "camera",
+			"t_start": 2.5,
+			"t_end": 5.0,
+			"pos": [14.0, 4.5, 5.0],
+			"look_at": "guard_01",
+			"fov": 50.0
+		},
+		{
+			"type": "animation",
+			"t_start": 0.2,
+			"actor_id": "guard_01",
+			"clip": "patrol_bob",
+			"speed": 1.0
+		},
+		{
+			"type": "event",
+			"t_start": 3.0,
+			"command": {
+				"cmd_id": "cs_ambush_aggro",
+				"action": "set_hostility",
+				"id": "guard_01",
+				"state": "hostile"
+			}
+		}
+	]
+}

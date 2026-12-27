@@ -1,0 +1,140 @@
+class_name WorldManager
+extends Node3D
+
+var _entity_nodes: Dictionary = {}
+var _player_ref: Node3D = null
+var _graphics: GraphicsManager = null
+var _trigger_eval: TriggerEvaluator = null
+
+func setup(player_ref: Node3D, graphics: GraphicsManager, trigger_eval: TriggerEvaluator) -> void:
+	_player_ref = player_ref
+	_graphics = graphics
+	_trigger_eval = trigger_eval
+
+	CommandBus.entity_spawned.connect(_on_entity_spawned)
+	CommandBus.entity_deleted.connect(_on_entity_deleted)
+	CommandBus.snapshot_saved.connect(_on_snapshot_saved)
+	CommandBus.snapshot_loaded.connect(_on_snapshot_loaded)
+
+func clear_all_entities() -> void:
+	for k: Variant in _entity_nodes.keys():
+		var node: Node = _entity_nodes[k]
+		if is_instance_valid(node):
+			node.queue_free()
+	_entity_nodes.clear()
+
+func rebuild_from_registry() -> void:
+	clear_all_entities()
+	for data: Dictionary in StateRegistry.get_entity_list():
+		_spawn_node(data)
+
+func get_entity_node(entity_id: String) -> Node3D:
+	if _entity_nodes.has(entity_id):
+		var node: Node3D = _entity_nodes[entity_id] as Node3D
+		if is_instance_valid(node):
+			return node
+	return null
+
+func get_entity_position(entity_id: String) -> Vector3:
+	if entity_id == "player" and _player_ref != null:
+		return _player_ref.global_position
+	var node: Node3D = get_entity_node(entity_id)
+	if node != null:
+		return node.global_position
+	return Vector3.ZERO
+
+func set_all_npcs_frozen(frozen: bool) -> void:
+	for k: Variant in _entity_nodes.keys():
+		var node: Node = _entity_nodes[k]
+		if node is NPCEntity:
+			(node as NPCEntity).set_frozen(frozen)
+
+func apply_knockback(target_id: String, impulse: Vector3, _ragdoll_blend: float) -> void:
+	var node: Node3D = get_entity_node(target_id)
+	if node is NPCEntity:
+		(node as NPCEntity).apply_knockback(impulse)
+
+func _on_entity_spawned(data: Dictionary) -> void:
+	var eid: String = str(data.get("id", ""))
+	if eid.is_empty():
+		return
+	if _entity_nodes.has(eid):
+		var old_node: Node = _entity_nodes[eid]
+		if is_instance_valid(old_node):
+			old_node.queue_free()
+		_entity_nodes.erase(eid)
+	_spawn_node(data)
+
+func _on_entity_deleted(entity_id: String) -> void:
+	if _entity_nodes.has(entity_id):
+		var node: Node = _entity_nodes[entity_id]
+		if is_instance_valid(node):
+			node.queue_free()
+		_entity_nodes.erase(entity_id)
+
+func _on_snapshot_saved(path: String) -> void:
+	Persistence.save_region_snapshot(path, true)
+
+func _on_snapshot_loaded(path: String) -> void:
+	var data: Dictionary = Persistence.load_region_snapshot(path)
+	StateRegistry.region_id = str(data.get("region_id", "sandbox_01"))
+	StateRegistry.entities.clear()
+	var list: Variant = data.get("entities", [])
+	if list is Array:
+		for item: Variant in (list as Array):
+			if item is Dictionary:
+				StateRegistry.set_entity(item as Dictionary)
+	if _trigger_eval != null:
+		_trigger_eval.reset_once_flags()
+	rebuild_from_registry()
+
+func _spawn_node(data: Dictionary) -> void:
+	var eid: String = str(data.get("id", ""))
+	var category: String = str(data.get("category", "building"))
+	var model_name: String = str(data.get("model", "primitive_building_box"))
+
+	if category == "fluid" or model_name == "primitive_fluid_zone":
+		var fz: FluidZone = FluidZone.new()
+		fz.name = eid
+		add_child(fz)
+		fz.setup(data)
+		_entity_nodes[eid] = fz
+		return
+
+	if category == "character" or model_name == "primitive_npc_capsule":
+		var npc: NPCEntity = NPCEntity.new()
+		npc.name = eid
+		var npc_mat: Material = _graphics.create_swappable_material("npc", Color(0.88, 0.85, 0.80)) if _graphics != null else null
+		add_child(npc)
+		npc.setup(data, _player_ref, npc_mat)
+		_entity_nodes[eid] = npc
+		return
+
+	# Building / prop primitive (or future .glb/.gltf loader with safe fallback)
+	var body: StaticBody3D = StaticBody3D.new()
+	body.name = eid
+	body.set_meta("entity_id", eid)
+	body.collision_layer = 1
+	body.collision_mask = 1
+	var scale_v: Vector3 = StateRegistry.arr_to_vec3(data.get("scale", [2.0, 2.0, 2.0]), Vector3(2.0, 2.0, 2.0))
+	body.position = StateRegistry.arr_to_vec3(data.get("pos", [0.0, 0.0, 0.0]))
+	body.rotation_degrees.y = float(data.get("rot_y", 0.0))
+
+	var col: CollisionShape3D = CollisionShape3D.new()
+	var shape: BoxShape3D = BoxShape3D.new()
+	shape.size = scale_v
+	col.shape = shape
+	col.position = Vector3(0.0, scale_v.y * 0.5, 0.0)
+	body.add_child(col)
+
+	var mesh_inst: MeshInstance3D = MeshInstance3D.new()
+	var box: BoxMesh = BoxMesh.new()
+	box.size = scale_v
+	mesh_inst.mesh = box
+	mesh_inst.position = Vector3(0.0, scale_v.y * 0.5, 0.0)
+	if _graphics != null:
+		mesh_inst.material_override = _graphics.create_swappable_material("building", Color(0.86, 0.82, 0.76))
+	body.add_child(mesh_inst)
+
+	add_child(body)
+	_entity_nodes[eid] = body

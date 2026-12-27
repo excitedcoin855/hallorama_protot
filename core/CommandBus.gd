@@ -1,0 +1,316 @@
+extends Node
+
+signal command_executed(cmd: Dictionary)
+signal entity_spawned(data: Dictionary)
+signal entity_deleted(entity_id: String)
+signal hostility_changed(entity_id: String, state: String)
+signal movement_mode_changed(entity_id: String, mode: String)
+signal waypoints_updated(entity_id: String, points: Array)
+signal feel_updated(params: Dictionary)
+signal graphics_preset_changed(preset: String)
+signal trigger_added(rule: Dictionary)
+signal trigger_toggled(trigger_id: String, enabled: bool)
+signal trigger_removed(trigger_id: String)
+signal story_node_added(node_data: Dictionary)
+signal story_nodes_linked(from_id: String, to_id: String)
+signal cutscene_requested(cutscene_id: String)
+signal snapshot_saved(path: String)
+signal snapshot_loaded(path: String)
+signal undo_requested()
+
+const VALID_HOSTILITY: Array[String] = ["hostile", "neutral", "friendly", "attracted"]
+const VALID_MOVEMENT_MODES: Array[String] = ["static", "guard_look", "patrol", "follow"]
+const VALID_GRAPHICS: Array[String] = ["ps2", "high", "wireframe"]
+
+const MAX_SEEN_IDS: int = 512
+const MAX_HISTORY: int = 256
+const MAX_UNDO: int = 64
+
+var _seen_ids: Dictionary = {}
+var _seen_order: Array[String] = []
+var _history: Array[Dictionary] = []
+var _undo_stack: Array[Dictionary] = []
+var _executing_undo: bool = false
+
+func execute(cmd: Dictionary) -> bool:
+	if cmd.is_empty():
+		return false
+	var cmd_id: String = str(cmd.get("cmd_id", ""))
+	if not cmd_id.is_empty():
+		if _seen_ids.has(cmd_id):
+			return false
+		_remember_cmd_id(cmd_id)
+
+	var action: String = str(cmd.get("action", ""))
+	var ok: bool = false
+
+	match action:
+		"spawn_entity":
+			ok = _cmd_spawn_entity(cmd)
+		"delete_entity":
+			ok = _cmd_delete_entity(cmd)
+		"set_hostility":
+			ok = _cmd_set_hostility(cmd)
+		"set_movement_mode":
+			ok = _cmd_set_movement_mode(cmd)
+		"set_waypoints":
+			ok = _cmd_set_waypoints(cmd)
+		"set_feel":
+			ok = _cmd_set_feel(cmd)
+		"set_graphics":
+			ok = _cmd_set_graphics(cmd)
+		"add_trigger":
+			ok = _cmd_add_trigger(cmd)
+		"toggle_trigger":
+			ok = _cmd_toggle_trigger(cmd)
+		"remove_trigger":
+			ok = _cmd_remove_trigger(cmd)
+		"add_story_node":
+			ok = _cmd_add_story_node(cmd)
+		"link_story_nodes":
+			ok = _cmd_link_story_nodes(cmd)
+		"play_cutscene":
+			ok = _cmd_play_cutscene(cmd)
+		"save_snapshot":
+			ok = _cmd_save_snapshot(cmd)
+		"load_snapshot":
+			ok = _cmd_load_snapshot(cmd)
+		"undo":
+			ok = undo_last()
+			return ok
+		_:
+			push_warning("CommandBus: unknown action '%s'" % action)
+			return false
+
+	if ok:
+		_record_history(cmd)
+		command_executed.emit(cmd.duplicate(true))
+		StateRegistry.mark_dirty()
+	return ok
+
+func undo_last() -> bool:
+	if _undo_stack.is_empty():
+		return false
+	var inverse_cmd: Dictionary = _undo_stack.pop_back()
+	_executing_undo = true
+	var ok: bool = execute(inverse_cmd)
+	_executing_undo = false
+	undo_requested.emit()
+	return ok
+
+func get_history() -> Array[Dictionary]:
+	return _history.duplicate(true)
+
+func get_undo_count() -> int:
+	return _undo_stack.size()
+
+func clear_seen_ids() -> void:
+	_seen_ids.clear()
+	_seen_order.clear()
+
+func _remember_cmd_id(cmd_id: String) -> void:
+	_seen_ids[cmd_id] = true
+	_seen_order.append(cmd_id)
+	while _seen_order.size() > MAX_SEEN_IDS:
+		var oldest: String = _seen_order.pop_front()
+		_seen_ids.erase(oldest)
+
+func _record_history(cmd: Dictionary) -> void:
+	var entry: Dictionary = cmd.duplicate(true)
+	entry["_ts"] = int(Time.get_unix_time_from_system())
+	_history.append(entry)
+	while _history.size() > MAX_HISTORY:
+		_history.pop_front()
+
+func _push_undo(inverse_cmd: Dictionary) -> void:
+	if _executing_undo:
+		return
+	_undo_stack.append(inverse_cmd)
+	while _undo_stack.size() > MAX_UNDO:
+		_undo_stack.pop_front()
+
+func _cmd_spawn_entity(cmd: Dictionary) -> bool:
+	var data: Dictionary = cmd.duplicate(true)
+	data.erase("cmd_id")
+	data.erase("action")
+	var eid: String = str(data.get("id", ""))
+	if eid.is_empty():
+		var prefix: String = str(data.get("category", "ent"))
+		eid = StateRegistry.allocate_entity_id(prefix)
+		data["id"] = eid
+	var existed: bool = StateRegistry.has_entity(eid)
+	var prev_data: Dictionary = StateRegistry.get_entity(eid) if existed else {}
+	StateRegistry.set_entity(data)
+	if existed:
+		var inv: Dictionary = prev_data.duplicate(true)
+		inv["action"] = "spawn_entity"
+		_push_undo(inv)
+	else:
+		_push_undo({"action": "delete_entity", "id": eid})
+	entity_spawned.emit(StateRegistry.get_entity(eid))
+	return true
+
+func _cmd_delete_entity(cmd: Dictionary) -> bool:
+	var eid: String = str(cmd.get("id", cmd.get("entity_id", "")))
+	if eid.is_empty() or not StateRegistry.has_entity(eid):
+		return false
+	var prev_data: Dictionary = StateRegistry.get_entity(eid)
+	StateRegistry.remove_entity(eid)
+	var inv: Dictionary = prev_data.duplicate(true)
+	inv["action"] = "spawn_entity"
+	_push_undo(inv)
+	entity_deleted.emit(eid)
+	return true
+
+func _cmd_set_hostility(cmd: Dictionary) -> bool:
+	var eid: String = str(cmd.get("id", cmd.get("entity_id", "")))
+	var state: String = str(cmd.get("state", "neutral"))
+	if eid.is_empty() or not VALID_HOSTILITY.has(state):
+		push_warning("CommandBus: invalid hostility '%s' for '%s'" % [state, eid])
+		return false
+	if not StateRegistry.has_entity(eid):
+		return false
+	var entity: Dictionary = StateRegistry.entities[eid] as Dictionary
+	var prev_state: String = str(entity.get("hostility", "neutral"))
+	entity["hostility"] = state
+	_push_undo({"action": "set_hostility", "id": eid, "state": prev_state})
+	hostility_changed.emit(eid, state)
+	return true
+
+func _cmd_set_movement_mode(cmd: Dictionary) -> bool:
+	var eid: String = str(cmd.get("id", cmd.get("entity_id", "")))
+	var mode: String = str(cmd.get("mode", "static"))
+	if eid.is_empty() or not VALID_MOVEMENT_MODES.has(mode):
+		push_warning("CommandBus: invalid movement_mode '%s' for '%s'" % [mode, eid])
+		return false
+	if not StateRegistry.has_entity(eid):
+		return false
+	var entity: Dictionary = StateRegistry.entities[eid] as Dictionary
+	var prev_mode: String = str(entity.get("movement_mode", "static"))
+	entity["movement_mode"] = mode
+	_push_undo({"action": "set_movement_mode", "id": eid, "mode": prev_mode})
+	movement_mode_changed.emit(eid, mode)
+	return true
+
+func _cmd_set_waypoints(cmd: Dictionary) -> bool:
+	var eid: String = str(cmd.get("id", cmd.get("entity_id", "")))
+	if eid.is_empty() or not StateRegistry.has_entity(eid):
+		return false
+	var points_raw: Variant = cmd.get("points", cmd.get("waypoints", []))
+	if not (points_raw is Array):
+		return false
+	var entity: Dictionary = StateRegistry.entities[eid] as Dictionary
+	var prev_pts: Array = (entity.get("waypoints", []) as Array).duplicate(true)
+	var new_pts: Array = (points_raw as Array).duplicate(true)
+	entity["waypoints"] = new_pts
+	_push_undo({"action": "set_waypoints", "id": eid, "points": prev_pts})
+	waypoints_updated.emit(eid, new_pts)
+	return true
+
+func _cmd_set_feel(cmd: Dictionary) -> bool:
+	var prev_feel: Dictionary = StateRegistry.feel.duplicate(true)
+	var keys: Array[String] = ["hitstop_ms", "knockback", "ragdoll_blend", "turn_inertia", "fluid_drag"]
+	var changed: bool = false
+	for k: String in keys:
+		if cmd.has(k):
+			StateRegistry.feel[k] = float(cmd[k])
+			changed = true
+	if not changed:
+		return false
+	prev_feel["action"] = "set_feel"
+	_push_undo(prev_feel)
+	feel_updated.emit(StateRegistry.feel.duplicate(true))
+	return true
+
+func _cmd_set_graphics(cmd: Dictionary) -> bool:
+	var prev_gfx: Dictionary = StateRegistry.graphics.duplicate(true)
+	var preset: String = str(cmd.get("preset", StateRegistry.graphics.get("preset", "high")))
+	if not VALID_GRAPHICS.has(preset):
+		push_warning("CommandBus: invalid graphics preset '%s'" % preset)
+		return false
+	StateRegistry.graphics["preset"] = preset
+	if cmd.has("vertex_snap_res"):
+		StateRegistry.graphics["vertex_snap_res"] = clampf(float(cmd["vertex_snap_res"]), 32.0, 640.0)
+	if cmd.has("color_depth"):
+		StateRegistry.graphics["color_depth"] = clampf(float(cmd["color_depth"]), 4.0, 256.0)
+	prev_gfx["action"] = "set_graphics"
+	_push_undo(prev_gfx)
+	graphics_preset_changed.emit(preset)
+	return true
+
+func _cmd_add_trigger(cmd: Dictionary) -> bool:
+	var rule: Dictionary = cmd.duplicate(true)
+	rule.erase("cmd_id")
+	rule.erase("action")
+	var tid: String = str(rule.get("id", ""))
+	if tid.is_empty():
+		tid = "trig_%d" % (StateRegistry.triggers.size() + 1)
+		rule["id"] = tid
+	if not rule.has("enabled"):
+		rule["enabled"] = true
+	if not rule.has("once"):
+		rule["once"] = false
+	var idx: int = StateRegistry.get_trigger_index(tid)
+	if idx >= 0:
+		StateRegistry.triggers[idx] = rule
+	else:
+		StateRegistry.triggers.append(rule)
+	trigger_added.emit(rule.duplicate(true))
+	return true
+
+func _cmd_toggle_trigger(cmd: Dictionary) -> bool:
+	var tid: String = str(cmd.get("id", cmd.get("trigger_id", "")))
+	var idx: int = StateRegistry.get_trigger_index(tid)
+	if idx < 0:
+		return false
+	var enabled: bool = bool(cmd.get("enabled", not bool(StateRegistry.triggers[idx].get("enabled", true))))
+	StateRegistry.triggers[idx]["enabled"] = enabled
+	trigger_toggled.emit(tid, enabled)
+	return true
+
+func _cmd_remove_trigger(cmd: Dictionary) -> bool:
+	var tid: String = str(cmd.get("id", cmd.get("trigger_id", "")))
+	var idx: int = StateRegistry.get_trigger_index(tid)
+	if idx < 0:
+		return false
+	StateRegistry.triggers.remove_at(idx)
+	trigger_removed.emit(tid)
+	return true
+
+func _cmd_add_story_node(cmd: Dictionary) -> bool:
+	var node_data: Dictionary = cmd.duplicate(true)
+	node_data.erase("cmd_id")
+	node_data.erase("action")
+	var nid: String = str(node_data.get("id", ""))
+	if nid.is_empty():
+		return false
+	StateRegistry.upsert_story_node(node_data)
+	story_node_added.emit(node_data.duplicate(true))
+	return true
+
+func _cmd_link_story_nodes(cmd: Dictionary) -> bool:
+	var from_id: String = str(cmd.get("from", cmd.get("from_id", "")))
+	var to_id: String = str(cmd.get("to", cmd.get("to_id", "")))
+	if from_id.is_empty() or to_id.is_empty():
+		return false
+	var linked: bool = StateRegistry.link_story_nodes(from_id, to_id)
+	if linked:
+		story_nodes_linked.emit(from_id, to_id)
+	return linked
+
+func _cmd_play_cutscene(cmd: Dictionary) -> bool:
+	var cid: String = str(cmd.get("cutscene_id", cmd.get("id", "")))
+	if cid.is_empty():
+		return false
+	cutscene_requested.emit(cid)
+	return true
+
+func _cmd_save_snapshot(cmd: Dictionary) -> bool:
+	var path: String = str(cmd.get("path", "res://state/region.json"))
+	snapshot_saved.emit(path)
+	return true
+
+func _cmd_load_snapshot(cmd: Dictionary) -> bool:
+	var path: String = str(cmd.get("path", "res://state/region.json"))
+	snapshot_loaded.emit(path)
+	return true
