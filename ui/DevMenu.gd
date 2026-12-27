@@ -18,14 +18,17 @@ var _prefab_edit: LineEdit = null
 var _region_opt: OptionButton = null
 var _camera_rig: CameraRig = null
 var _template_section: CharacterTemplateSection = null
+var _entity_editor: EntityEditorSection = null
+var _tabs: TabContainer = null
 
 func setup(camera_rig: CameraRig) -> void:
 	_camera_rig = camera_rig
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	custom_minimum_size = Vector2(460.0, 480.0)
+	custom_minimum_size = Vector2(500.0, 520.0)
 	UITheme.style_panel(self, Color(0.22, 0.74, 0.96, 0.9))
 	_build_ui()
 	CommandBus.entity_spawned.connect(_on_entities_changed)
+	CommandBus.entity_updated.connect(func(_id: String, _d: Dictionary) -> void: refresh_entities())
 	CommandBus.entity_deleted.connect(_on_entity_deleted)
 	CommandBus.hostility_changed.connect(_on_hostility_changed)
 	CommandBus.movement_mode_changed.connect(_on_movement_changed)
@@ -34,22 +37,35 @@ func setup(camera_rig: CameraRig) -> void:
 func refresh_templates() -> void:
 	if _template_section != null:
 		_template_section.refresh_templates()
+	if _entity_editor != null:
+		_entity_editor.refresh_all()
 
 func _build_ui() -> void:
-	var tabs: TabContainer = TabContainer.new()
-	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(tabs)
+	_tabs = TabContainer.new()
+	_tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_tabs)
 
 	var vbox: VBoxContainer = VBoxContainer.new()
 	vbox.name = "World & Spawner"
 	vbox.add_theme_constant_override("separation", 6)
-	tabs.add_child(vbox)
+	_tabs.add_child(vbox)
 
 	_template_section = CharacterTemplateSection.new()
 	_template_section.name = "Character Templates"
-	tabs.add_child(_template_section)
+	_tabs.add_child(_template_section)
 	_template_section.setup()
+
+	_entity_editor = EntityEditorSection.new()
+	_entity_editor.name = "Entity Editor"
+	_tabs.add_child(_entity_editor)
+	_entity_editor.setup()
+	_entity_editor.pick_in_world_requested.connect(func() -> void:
+		_set_mode(EditMode.SELECT)
+		if _tabs != null:
+			_tabs.current_tab = 0
+	)
+	_entity_editor.assets_imported.connect(func() -> void: refresh_assets())
 
 	var title: Label = Label.new()
 	title.text = "F1 — Dev Menu (Spawner, Prefabs & Regions)"
@@ -459,6 +475,8 @@ func refresh_entities() -> void:
 func _select_entity(eid: String) -> void:
 	StateRegistry.selected_entity_id = eid
 	_refresh_inspector(eid)
+	if _entity_editor != null:
+		_entity_editor.sync_selection(eid)
 
 func _refresh_inspector(eid: String) -> void:
 	var ent: Dictionary = StateRegistry.get_entity(eid)

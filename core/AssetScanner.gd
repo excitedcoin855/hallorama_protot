@@ -12,6 +12,12 @@ const PRIMITIVE_MODELS: Array[String] = [
 	"primitive_building_box",
 	"primitive_npc_capsule",
 	"primitive_fluid_zone",
+	"primitive_sphere",
+	"primitive_cylinder",
+	"primitive_cone",
+	"primitive_torus",
+	"primitive_prism",
+	"primitive_arch_pillar",
 ]
 
 static var _cached_high_tex: Texture2D = null
@@ -24,6 +30,77 @@ static func scan_models() -> Array[String]:
 		if not out.has(item):
 			out.append(item)
 	return out
+
+static func is_primitive_model(model_name: String) -> bool:
+	return PRIMITIVE_MODELS.has(model_name)
+
+static func build_primitive_mesh(model_name: String, target_size: Vector3 = Vector3.ONE) -> Mesh:
+	var sx: float = maxf(absf(target_size.x), 0.1)
+	var sy: float = maxf(absf(target_size.y), 0.1)
+	var sz: float = maxf(absf(target_size.z), 0.1)
+	var r: float = maxf(sx, sz) * 0.5
+	match model_name:
+		"primitive_sphere":
+			var sph: SphereMesh = SphereMesh.new()
+			sph.radius = r
+			sph.height = sy
+			return sph
+		"primitive_cylinder":
+			var cyl: CylinderMesh = CylinderMesh.new()
+			cyl.top_radius = r
+			cyl.bottom_radius = r
+			cyl.height = sy
+			return cyl
+		"primitive_cone":
+			var cone: CylinderMesh = CylinderMesh.new()
+			cone.top_radius = 0.0
+			cone.bottom_radius = r
+			cone.height = sy
+			return cone
+		"primitive_torus":
+			var tor: TorusMesh = TorusMesh.new()
+			tor.outer_radius = maxf(r, 0.2)
+			tor.inner_radius = maxf(r * 0.55, 0.08)
+			return tor
+		"primitive_prism":
+			var pri: PrismMesh = PrismMesh.new()
+			pri.size = Vector3(sx, sy, sz)
+			return pri
+		"primitive_arch_pillar":
+			var pil: CylinderMesh = CylinderMesh.new()
+			pil.top_radius = r * 0.85
+			pil.bottom_radius = r
+			pil.height = sy
+			pil.radial_segments = 12
+			return pil
+		"primitive_npc_capsule":
+			var cap: CapsuleMesh = CapsuleMesh.new()
+			cap.radius = maxf(r * 0.85, 0.15)
+			cap.height = maxf(sy, cap.radius * 2.1)
+			return cap
+		_:
+			var box: BoxMesh = BoxMesh.new()
+			box.size = Vector3(sx, sy, sz)
+			return box
+
+static func scan_texture_bases() -> Array[String]:
+	var bases: Array[String] = ["building", "npc", "floor"]
+	var suffixes: Array[String] = [
+		"_albedo", "_diff", "_diffuse", "_col", "_color", "_basecolor",
+		"_normal", "_nrm", "_nor_gl", "_nor",
+		"_roughness", "_rough", "_orm", "_ps2",
+	]
+	for dir_path: String in [TEX_HIGH_DIR, TEX_PS2_DIR]:
+		for fname: String in _list_with_exts(dir_path, [".png", ".jpg", ".jpeg", ".webp"]):
+			var stem: String = fname.get_basename()
+			var lower: String = stem.to_lower()
+			for suf: String in suffixes:
+				if lower.ends_with(suf):
+					stem = stem.substr(0, stem.length() - suf.length())
+					break
+			if not stem.is_empty() and not bases.has(stem):
+				bases.append(stem)
+	return bases
 
 static func scan_skyboxes() -> Array[String]:
 	return _list_with_exts(LIGHTING_DIR, [".hdr", ".exr", ".png", ".jpg", ".jpeg", ".webp"])

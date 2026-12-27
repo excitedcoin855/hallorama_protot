@@ -27,6 +27,7 @@ func setup(player_ref: Node3D, graphics: GraphicsManager, trigger_eval: TriggerE
 	add_child(_selection_ring)
 
 	CommandBus.entity_spawned.connect(_on_entity_spawned)
+	CommandBus.entity_updated.connect(_on_entity_updated)
 	CommandBus.entity_deleted.connect(_on_entity_deleted)
 	CommandBus.snapshot_saved.connect(_on_snapshot_saved)
 	CommandBus.snapshot_loaded.connect(_on_snapshot_loaded)
@@ -158,6 +159,9 @@ func _on_entity_spawned(data: Dictionary) -> void:
 		_entity_nodes.erase(eid)
 	_spawn_node(data)
 
+func _on_entity_updated(_entity_id: String, data: Dictionary) -> void:
+	_on_entity_spawned(data)
+
 func _on_entity_deleted(entity_id: String) -> void:
 	if _entity_nodes.has(entity_id):
 		var node: Node = _entity_nodes[entity_id]
@@ -248,6 +252,7 @@ func _spawn_node(data: Dictionary) -> void:
 		fz.name = eid
 		add_child(fz)
 		fz.setup(data)
+		_attach_extra_parts(fz, data.get("attachments", []))
 		_entity_nodes[eid] = fz
 		return
 
@@ -255,22 +260,22 @@ func _spawn_node(data: Dictionary) -> void:
 		var npc: NPCEntity = NPCEntity.new()
 		npc.name = eid
 		var npc_tex: String = str(data.get("texture", "npc"))
-		var npc_tint: Color = Color(0.88, 0.85, 0.80)
-		var tint_raw: Variant = data.get("tint", null)
-		if tint_raw is Array and (tint_raw as Array).size() >= 3:
-			var tr: Array = tint_raw as Array
-			npc_tint = Color(clampf(float(tr[0]), 0.0, 1.0), clampf(float(tr[1]), 0.0, 1.0), clampf(float(tr[2]), 0.0, 1.0))
+		var npc_tint: Color = _read_tint(data, Color(0.88, 0.85, 0.80))
 		var npc_mat: Material = _graphics.create_swappable_material(npc_tex, npc_tint) if _graphics != null else null
 		add_child(npc)
 		npc.setup(data, _player_ref, npc_mat)
 		if model_name.ends_with(".glb") or model_name.ends_with(".gltf"):
 			var gltf_visual: Node3D = _try_load_gltf_scene(model_name)
 			if gltf_visual != null:
+				npc.set_body_mesh_visible(false)
 				npc.add_child(gltf_visual)
+		elif model_name != "primitive_npc_capsule" and AssetScanner.is_primitive_model(model_name):
+			npc.swap_body_mesh(AssetScanner.build_primitive_mesh(model_name, Vector3(0.95, 1.85, 0.95)), npc_mat)
+		_attach_extra_parts(npc, data.get("attachments", []))
 		_entity_nodes[eid] = npc
 		return
 
-	# Building / prop: try runtime .glb/.gltf first, fallback cleanly to primitive box
+	# Building / prop / object: try runtime .glb/.gltf first, else build chosen predefined mesh
 	var body: StaticBody3D = StaticBody3D.new()
 	body.name = eid
 	body.set_meta("entity_id", eid)
@@ -308,17 +313,62 @@ func _spawn_node(data: Dictionary) -> void:
 			col.queue_free()
 	else:
 		var mesh_inst: MeshInstance3D = MeshInstance3D.new()
-		var box: BoxMesh = BoxMesh.new()
-		box.size = scale_v
-		mesh_inst.mesh = box
+		mesh_inst.mesh = AssetScanner.build_primitive_mesh(model_name, scale_v)
 		mesh_inst.position = Vector3(0.0, scale_v.y * 0.5, 0.0)
 		if _graphics != null:
 			var b_tex: String = str(data.get("texture", "building"))
-			mesh_inst.material_override = _graphics.create_swappable_material(b_tex, Color(0.86, 0.82, 0.76))
+			var b_tint: Color = _read_tint(data, Color(0.86, 0.82, 0.76))
+			mesh_inst.material_override = _graphics.create_swappable_material(b_tex, b_tint)
 		body.add_child(mesh_inst)
 
+	_attach_extra_parts(body, data.get("attachments", []))
 	add_child(body)
 	_entity_nodes[eid] = body
+
+func _read_tint(data: Dictionary, fallback: Color) -> Color:
+	var tint_raw: Variant = data.get("tint", null)
+	if tint_raw is Array and (tint_raw as Array).size() >= 3:
+		var tr: Array = tint_raw as Array
+		return Color(clampf(float(tr[0]), 0.0, 1.0), clampf(float(tr[1]), 0.0, 1.0), clampf(float(tr[2]), 0.0, 1.0))
+	return fallback
+
+func _attach_extra_parts(parent: Node3D, attachments_raw: Variant) -> void:
+	if not (attachments_raw is Array):
+		return
+	for i: int in range((attachments_raw as Array).size()):
+		var part_v: Variant = (attachments_raw as Array)[i]
+		if not (part_v is Dictionary):
+			continue
+		var part: Dictionary = part_v as Dictionary
+		var p_model: String = str(part.get("model", "primitive_building_box"))
+		var p_offset: Vector3 = StateRegistry.arr_to_vec3(part.get("offset", [0.0, 1.0, 0.0]), Vector3(0.0, 1.0, 0.0))
+		var p_scale: Vector3 = StateRegistry.arr_to_vec3(part.get("scale", [0.5, 0.5, 0.5]), Vector3(0.5, 0.5, 0.5))
+		var p_rot: Vector3 = StateRegistry.arr_to_vec3(part.get("rot", [0.0, 0.0, 0.0]), Vector3.ZERO)
+		var p_tex: String = str(part.get("texture", "building"))
+		var p_tint: Color = _read_tint(part, Color(0.92, 0.85, 0.55))
+
+		var holder: Node3D = Node3D.new()
+		holder.name = "Part_%d" % i
+		holder.position = p_offset
+		holder.rotation_degrees = p_rot
+		if p_model.ends_with(".glb") or p_model.ends_with(".gltf"):
+			var p_scene: Node3D = _try_load_gltf_scene(p_model)
+			if p_scene != null:
+				p_scene.scale = p_scale
+				holder.add_child(p_scene)
+			else:
+				var fb: MeshInstance3D = MeshInstance3D.new()
+				fb.mesh = AssetScanner.build_primitive_mesh("primitive_building_box", p_scale)
+				if _graphics != null:
+					fb.material_override = _graphics.create_swappable_material(p_tex, p_tint)
+				holder.add_child(fb)
+		else:
+			var mi: MeshInstance3D = MeshInstance3D.new()
+			mi.mesh = AssetScanner.build_primitive_mesh(p_model, p_scale)
+			if _graphics != null:
+				mi.material_override = _graphics.create_swappable_material(p_tex, p_tint)
+			holder.add_child(mi)
+		parent.add_child(holder)
 
 func _attach_mesh_collisions(node: Node, col_mode: String, hide_visuals: bool, eid: String) -> void:
 	if node is MeshInstance3D:

@@ -37,6 +37,7 @@ signal mission_reset_requested()
 signal missions_updated()
 signal skybox_changed(skybox_file: String)
 signal world_physics_updated(params: Dictionary)
+signal entity_updated(entity_id: String, data: Dictionary)
 
 const VALID_HOSTILITY: Array[String] = ["hostile", "neutral", "friendly", "attracted"]
 const VALID_MOVEMENT_MODES: Array[String] = ["static", "guard_look", "patrol", "follow"]
@@ -137,6 +138,8 @@ func execute(cmd: Dictionary) -> bool:
 			ok = _cmd_set_skybox(cmd)
 		"set_world_physics":
 			ok = _cmd_set_world_physics(cmd)
+		"update_entity":
+			ok = _cmd_update_entity(cmd)
 		"undo":
 			ok = undo_last()
 			return ok
@@ -559,4 +562,27 @@ func _cmd_set_world_physics(cmd: Dictionary) -> bool:
 	if out.is_empty():
 		return false
 	world_physics_updated.emit(out)
+	return true
+
+func _cmd_update_entity(cmd: Dictionary) -> bool:
+	var eid: String = str(cmd.get("id", cmd.get("entity_id", "")))
+	if eid.is_empty() or not StateRegistry.has_entity(eid):
+		push_warning("CommandBus: update_entity target '%s' not found" % eid)
+		return false
+	var prev_data: Dictionary = StateRegistry.get_entity(eid)
+	var updated: Dictionary = prev_data.duplicate(true)
+	for k_v: Variant in cmd.keys():
+		var k: String = str(k_v)
+		if k == "cmd_id" or k == "action" or k == "entity_id":
+			continue
+		if cmd[k_v] is Array or cmd[k_v] is Dictionary:
+			updated[k] = (cmd[k_v]).duplicate(true)
+		else:
+			updated[k] = cmd[k_v]
+	updated["id"] = eid
+	StateRegistry.set_entity(updated)
+	var inv: Dictionary = prev_data.duplicate(true)
+	inv["action"] = "update_entity"
+	_push_undo(inv)
+	entity_updated.emit(eid, StateRegistry.get_entity(eid))
 	return true

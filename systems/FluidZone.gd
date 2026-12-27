@@ -12,6 +12,7 @@ var _mesh_instance: MeshInstance3D = null
 
 func setup(data: Dictionary) -> void:
 	entity_id = str(data.get("id", "fluid_01"))
+	set_meta("entity_id", entity_id)
 	fluid_density = float(data.get("fluid_density", 1.0))
 	drag_coeff = float(data.get("drag_coeff", 1.2))
 	zone_size = StateRegistry.arr_to_vec3(data.get("scale", [6.0, 2.0, 6.0]), Vector3(6.0, 2.0, 6.0))
@@ -34,7 +35,12 @@ func setup(data: Dictionary) -> void:
 	_mesh_instance.mesh = box_mesh
 	_mesh_instance.position = Vector3(0.0, zone_size.y * 0.5, 0.0)
 	var mat: StandardMaterial3D = StandardMaterial3D.new()
-	mat.albedo_color = Color(0.12, 0.52, 0.78, 0.42)
+	var tint_raw: Variant = data.get("tint", null)
+	if tint_raw is Array and (tint_raw as Array).size() >= 3:
+		var tr: Array = tint_raw as Array
+		mat.albedo_color = Color(clampf(float(tr[0]), 0.0, 1.0), clampf(float(tr[1]), 0.0, 1.0), clampf(float(tr[2]), 0.0, 1.0), 0.42)
+	else:
+		mat.albedo_color = Color(0.12, 0.52, 0.78, 0.42)
 	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	mat.roughness = 0.15
 	mat.cull_mode = BaseMaterial3D.CULL_DISABLED

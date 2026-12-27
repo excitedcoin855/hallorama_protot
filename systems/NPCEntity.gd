@@ -99,6 +99,18 @@ func _on_world_physics_updated(params: Dictionary) -> void:
 	if params.has("gravity"):
 		gravity = clampf(float(params["gravity"]), 1.0, 60.0)
 
+func swap_body_mesh(mesh_res: Mesh, mat: Material = null) -> void:
+	if _mesh_instance == null:
+		return
+	_mesh_instance.mesh = mesh_res
+	_mesh_instance.visible = true
+	if mat != null:
+		_mesh_instance.material_override = mat
+
+func set_body_mesh_visible(vis: bool) -> void:
+	if _mesh_instance != null:
+		_mesh_instance.visible = vis
+
 func set_in_fluid(active: bool) -> void:
 	in_fluid = active
 

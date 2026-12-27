@@ -394,6 +394,28 @@ func _ready() -> void:
 	_assert(true, "ImpactVFX handles on_hit safely in headless mode")
 	vfx.queue_free()
 
+	# 18. Predefined meshes, update_entity + undo, texture base scanner, additive attachments
+	var all_models: Array[String] = AssetScanner.scan_models()
+	_assert(all_models.has("primitive_sphere") and all_models.has("primitive_cone") and all_models.has("primitive_torus") and all_models.has("primitive_arch_pillar"), "AssetScanner exposes predefined built-in meshes")
+	var built_m: Mesh = AssetScanner.build_primitive_mesh("primitive_cone", Vector3(2.0, 3.0, 2.0))
+	_assert(built_m != null, "AssetScanner build_primitive_mesh creates cone mesh")
+	var tex_bases: Array[String] = AssetScanner.scan_texture_bases()
+	_assert(tex_bases.has("building") and tex_bases.has("npc") and tex_bases.has("floor"), "AssetScanner scan_texture_bases returns built-in sets")
+	CommandBus.execute({"action": "spawn_entity", "id": "_smoke_edit_obj", "category": "building", "model": "primitive_building_box", "pos": [0.0, 0.0, 0.0]})
+	var upd_ok: bool = CommandBus.execute({
+		"action": "update_entity",
+		"id": "_smoke_edit_obj",
+		"model": "primitive_sphere",
+		"texture": "floor",
+		"tint": [0.2, 0.8, 0.9],
+		"attachments": [{"model": "primitive_cone", "texture": "building", "offset": [0.0, 2.0, 0.0], "scale": [0.7, 0.7, 0.7], "tint": [1.0, 0.4, 0.2]}],
+	})
+	var upd_ent: Dictionary = StateRegistry.get_entity("_smoke_edit_obj")
+	_assert(upd_ok and str(upd_ent.get("model", "")) == "primitive_sphere" and (upd_ent.get("attachments", []) as Array).size() == 1, "CommandBus update_entity swaps mesh/texture and attaches parts")
+	CommandBus.execute({"action": "undo"})
+	_assert(str(StateRegistry.get_entity("_smoke_edit_obj").get("model", "")) == "primitive_building_box", "CommandBus undo restores previous entity model")
+	CommandBus.execute({"action": "delete_entity", "id": "_smoke_edit_obj"})
+
 	bridge.queue_free()
 
 	# Restore clean files
