@@ -75,12 +75,16 @@ var _shader: Shader = null
 var _materials: Array[ShaderMaterial] = []
 var _sun_light: DirectionalLight3D = null
 var _world_env: WorldEnvironment = null
+var _default_sky: Sky = null
 
 func setup(sun_light: DirectionalLight3D, world_env: WorldEnvironment) -> void:
 	_sun_light = sun_light
 	_world_env = world_env
+	if _world_env != null and _world_env.environment != null:
+		_default_sky = _world_env.environment.sky
 	_shader = load(SHADER_PATH) as Shader
 	CommandBus.graphics_preset_changed.connect(_on_graphics_preset_changed)
+	CommandBus.skybox_changed.connect(apply_skybox)
 
 func create_swappable_material(tex_base_name: String, tint: Color = Color.WHITE) -> ShaderMaterial:
 	var mat: ShaderMaterial = ShaderMaterial.new()
@@ -90,10 +94,39 @@ func create_swappable_material(tex_base_name: String, tint: Color = Color.WHITE)
 	mat.set_shader_parameter("albedo_high", pair["high"])
 	mat.set_shader_parameter("albedo_ps2", pair["ps2"])
 	mat.set_shader_parameter("tint_color", tint)
-	mat.set_shader_parameter("use_pbr_maps", false)
+	if bool(pair.get("has_pbr", false)):
+		if pair.get("normal") != null:
+			mat.set_shader_parameter("normal_map", pair["normal"])
+		if pair.get("roughness") != null:
+			mat.set_shader_parameter("roughness_map", pair["roughness"])
+		mat.set_shader_parameter("use_pbr_maps", true)
+	else:
+		mat.set_shader_parameter("use_pbr_maps", false)
 	_apply_params_to_material(mat, StateRegistry.graphics)
 	_materials.append(mat)
 	return mat
+
+func apply_skybox(fname: String) -> bool:
+	if _world_env == null or _world_env.environment == null:
+		return false
+	if fname.is_empty() or fname == "procedural":
+		if _default_sky != null:
+			_world_env.environment.sky = _default_sky
+		StateRegistry.graphics["skybox"] = "procedural"
+		Persistence.save_graphics()
+		return true
+	var tex: Texture2D = AssetScanner.load_skybox_texture(fname)
+	if tex == null:
+		push_warning("GraphicsManager: skybox '%s' not found in %s" % [fname, AssetScanner.LIGHTING_DIR])
+		return false
+	var pano: PanoramaSkyMaterial = PanoramaSkyMaterial.new()
+	pano.panorama = tex
+	var sky: Sky = Sky.new()
+	sky.sky_material = pano
+	_world_env.environment.sky = sky
+	StateRegistry.graphics["skybox"] = fname
+	Persistence.save_graphics()
+	return true
 
 func apply_preset(preset: String) -> void:
 	var gfx: Dictionary = StateRegistry.graphics

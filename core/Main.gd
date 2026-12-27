@@ -76,6 +76,18 @@ func _ready() -> void:
 	add_child(_impact_system)
 	_impact_system.setup(_camera_rig, _world_manager)
 
+	var impact_vfx: ImpactVFX = ImpactVFX.new()
+	impact_vfx.name = "ImpactVFX"
+	add_child(impact_vfx)
+
+	CommandBus.world_physics_updated.connect(func(params: Dictionary) -> void:
+		if params.has("gravity") and _player != null:
+			_player.gravity = clampf(float(params["gravity"]), 1.0, 60.0)
+		if params.has("time_scale"):
+			Engine.time_scale = clampf(float(params["time_scale"]), 0.1, 2.5)
+		Persistence.write_json_atomic("res://state/world_physics.json", params)
+	)
+
 	_cinema_runner = CinemaRunner.new()
 	_cinema_runner.name = "CinemaRunner"
 	add_child(_cinema_runner)

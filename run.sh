@@ -29,9 +29,39 @@ case "$VER" in
     ;;
 esac
 
-if [ ! -f "$SCRIPT_DIR/.godot/global_script_class_cache.cfg" ]; then
-  echo "First run detected — building Godot class cache (--import)..."
-  "$BIN" --headless --path "$SCRIPT_DIR" --import
+CACHE_FILE="$SCRIPT_DIR/.godot/global_script_class_cache.cfg"
+HEAD_STAMP="$SCRIPT_DIR/.godot/last_import_head"
+CUR_HEAD=""
+if command -v git >/dev/null 2>&1 && [ -d "$SCRIPT_DIR/.git" ]; then
+  CUR_HEAD="$(git -C "$SCRIPT_DIR" rev-parse HEAD 2>/dev/null || true)"
 fi
 
-exec "$BIN" --path "$SCRIPT_DIR" "$@"
+NEEDS_IMPORT=false
+if [ ! -f "$CACHE_FILE" ]; then
+  NEEDS_IMPORT=true
+elif [ -n "$CUR_HEAD" ] && [ "$(cat "$HEAD_STAMP" 2>/dev/null || true)" != "$CUR_HEAD" ]; then
+  NEEDS_IMPORT=true
+elif [ -n "$(find "$SCRIPT_DIR/core" "$SCRIPT_DIR/systems" "$SCRIPT_DIR/ui" "$SCRIPT_DIR/project.godot" -type f \( -name '*.gd' -o -name '*.gdshader' -o -name 'project.godot' \) -newer "$CACHE_FILE" -print -quit 2>/dev/null || true)" ]; then
+  NEEDS_IMPORT=true
+fi
+
+if [ "$NEEDS_IMPORT" = true ]; then
+  echo "Refreshing Godot class cache (--import) so all scripts load cleanly..."
+  "$BIN" --headless --path "$SCRIPT_DIR" --import
+  if [ -n "$CUR_HEAD" ]; then
+    mkdir -p "$SCRIPT_DIR/.godot"
+    echo "$CUR_HEAD" > "$HEAD_STAMP"
+  fi
+fi
+
+# Convenience flag: ./run.sh --gl forces OpenGL3 compatibility driver for older/hybrid GPUs
+EXTRA_ARGS=()
+for arg in "$@"; do
+  if [ "$arg" = "--gl" ]; then
+    EXTRA_ARGS+=("--rendering-driver" "opengl3")
+  else
+    EXTRA_ARGS+=("$arg")
+  fi
+done
+
+exec "$BIN" --path "$SCRIPT_DIR" "${EXTRA_ARGS[@]}"

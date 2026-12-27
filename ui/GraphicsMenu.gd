@@ -99,6 +99,36 @@ func _build_ui() -> void:
 	mode_row.add_child(_fps_opt)
 	vbox.add_child(mode_row)
 
+	# HDRI / Skybox Lighting (assets/lighting/)
+	var sky_row: HBoxContainer = HBoxContainer.new()
+	var sky_lbl: Label = Label.new()
+	sky_lbl.text = "Skybox / HDRI:"
+	sky_lbl.custom_minimum_size = Vector2(125.0, 0.0)
+	sky_row.add_child(sky_lbl)
+	var sky_opt: OptionButton = OptionButton.new()
+	sky_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sky_opt.add_item("procedural")
+	for sb: String in AssetScanner.scan_skyboxes():
+		sky_opt.add_item(sb)
+	sky_row.add_child(sky_opt)
+	var btn_sky: Button = Button.new()
+	btn_sky.text = "Apply"
+	btn_sky.pressed.connect(func() -> void:
+		if sky_opt.item_count > 0:
+			CommandBus.execute({"action": "set_skybox", "skybox": sky_opt.get_item_text(sky_opt.selected)})
+	)
+	sky_row.add_child(btn_sky)
+	var btn_sky_ref: Button = Button.new()
+	btn_sky_ref.text = "↻"
+	btn_sky_ref.pressed.connect(func() -> void:
+		sky_opt.clear()
+		sky_opt.add_item("procedural")
+		for sb2: String in AssetScanner.scan_skyboxes():
+			sky_opt.add_item(sb2)
+	)
+	sky_row.add_child(btn_sky_ref)
+	vbox.add_child(sky_row)
+
 	# Resolution Scale (0.35x -> 1.25x)
 	var scale_row: HBoxContainer = HBoxContainer.new()
 	var scale_lbl: Label = Label.new()

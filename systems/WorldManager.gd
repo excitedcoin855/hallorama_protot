@@ -291,9 +291,21 @@ func _spawn_node(data: Dictionary) -> void:
 	if model_name.ends_with(".glb") or model_name.ends_with(".gltf"):
 		loaded_gltf = _try_load_gltf_scene(model_name)
 
+	var col_mode: String = str(data.get("collision", "trimesh" if loaded_gltf != null else "box"))
 	if loaded_gltf != null:
 		loaded_gltf.scale = scale_v
 		body.add_child(loaded_gltf)
+		var collider_model_name: String = str(data.get("collider_model", ""))
+		if not collider_model_name.is_empty():
+			var col_scene: Node3D = _try_load_gltf_scene(collider_model_name)
+			if col_scene != null:
+				col_scene.scale = scale_v
+				_attach_mesh_collisions(col_scene, "trimesh", true, eid)
+				body.add_child(col_scene)
+		elif col_mode == "trimesh" or col_mode == "convex":
+			_attach_mesh_collisions(loaded_gltf, col_mode, false, eid)
+		if col_mode == "trimesh" or col_mode == "convex" or not collider_model_name.is_empty():
+			col.queue_free()
 	else:
 		var mesh_inst: MeshInstance3D = MeshInstance3D.new()
 		var box: BoxMesh = BoxMesh.new()
@@ -301,11 +313,29 @@ func _spawn_node(data: Dictionary) -> void:
 		mesh_inst.mesh = box
 		mesh_inst.position = Vector3(0.0, scale_v.y * 0.5, 0.0)
 		if _graphics != null:
-			mesh_inst.material_override = _graphics.create_swappable_material("building", Color(0.86, 0.82, 0.76))
+			var b_tex: String = str(data.get("texture", "building"))
+			mesh_inst.material_override = _graphics.create_swappable_material(b_tex, Color(0.86, 0.82, 0.76))
 		body.add_child(mesh_inst)
 
 	add_child(body)
 	_entity_nodes[eid] = body
+
+func _attach_mesh_collisions(node: Node, col_mode: String, hide_visuals: bool, eid: String) -> void:
+	if node is MeshInstance3D:
+		var mi: MeshInstance3D = node as MeshInstance3D
+		if mi.mesh != null:
+			if col_mode == "convex":
+				mi.create_convex_collision()
+			else:
+				mi.create_trimesh_collision()
+			for ch: Node in mi.get_children():
+				if ch is StaticBody3D:
+					ch.set_meta("entity_id", eid)
+		if hide_visuals:
+			mi.visible = false
+	for child: Node in node.get_children():
+		if not (child is StaticBody3D):
+			_attach_mesh_collisions(child, col_mode, hide_visuals, eid)
 
 func _try_load_gltf_scene(model_name: String) -> Node3D:
 	var res_path: String = "%s/%s" % [AssetScanner.MODELS_DIR, model_name]

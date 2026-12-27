@@ -17,7 +17,9 @@ godot --headless --path . --import
 godot --path .      # or: prime-run godot --path . (hybrid NVIDIA)
 ```
 
-> **Troubleshooting a blank screen:** On a fresh clone (before `.godot/` exists), running `godot --path .` directly without `--import` fails to find `class_name` scripts. Running `./run.sh` or `godot --headless --path . --import` fixes it. If Vulkan has driver issues, run `./run.sh --rendering-driver opengl3`.
+> **Troubleshooting a blank screen:** On a fresh clone *or after `git pull` adds new scripts*, running `godot --path .` directly without `--import` fails to find `class_name` scripts and opens a blank window. **`./run.sh` now detects stale `.godot/` caches automatically and rebuilds `--import` before launching!** If Vulkan has driver issues on Linux/CachyOS, run `./run.sh --gl` (forces OpenGL3).
+>
+> **Importing from Blender, Mixamo, Meshy, Tripo, Poly Haven, Sketchfab, or World Labs Marble?** See [EXTERNAL_PLATFORMS.md](EXTERNAL_PLATFORMS.md).
 
 ### Using It Like an App & Easy Updating (`VERSION` + `./update.sh`)
 ```bash

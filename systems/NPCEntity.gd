@@ -93,6 +93,11 @@ func setup(data: Dictionary, player_ref: Node3D, swappable_mat: Material) -> voi
 	CommandBus.hostility_changed.connect(_on_hostility_changed)
 	CommandBus.movement_mode_changed.connect(_on_movement_mode_changed)
 	CommandBus.waypoints_updated.connect(_on_waypoints_updated)
+	CommandBus.world_physics_updated.connect(_on_world_physics_updated)
+
+func _on_world_physics_updated(params: Dictionary) -> void:
+	if params.has("gravity"):
+		gravity = clampf(float(params["gravity"]), 1.0, 60.0)
 
 func set_in_fluid(active: bool) -> void:
 	in_fluid = active
@@ -107,6 +112,7 @@ func take_damage(amount: float, source_id: String = "player") -> bool:
 	if defeated or amount <= 0.0:
 		return false
 	hp = maxf(0.0, hp - amount)
+	_clip_timer = maxf(_clip_timer, 0.22)
 	if StateRegistry.has_entity(entity_id):
 		(StateRegistry.entities[entity_id] as Dictionary)["hp"] = hp
 	if hp <= 0.0:
@@ -117,7 +123,7 @@ func take_damage(amount: float, source_id: String = "player") -> bool:
 			_mesh_instance.position.y = 0.35
 		_update_hostility_color()
 		_refresh_label()
-		EventBus.emit_event("on_kill", source_id, entity_id, {"final_damage": amount})
+		EventBus.emit_event("on_kill", source_id, entity_id, {"final_damage": amount, "pos": StateRegistry.vec3_to_arr(global_position + Vector3(0.0, 1.0, 0.0))})
 		return true
 	_refresh_label()
 	return false

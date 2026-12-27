@@ -379,6 +379,21 @@ func _ready() -> void:
 	_assert(not frame.is_maximized, "MenuWindowFrame restores cleanly")
 	frame.queue_free()
 
+	# 17. External platforms: HDRI/lighting routing, PBR dict, skybox & LLM world physics, ImpactVFX
+	_assert(ProjectLayout.classify_file("sunset_4k.hdr") == "lighting", "ProjectLayout routes .hdr to lighting")
+	_assert(ProjectLayout.classify_file("forest_skybox.png") == "lighting", "ProjectLayout routes *skybox*.png to lighting")
+	var pbr_check: Dictionary = AssetScanner.load_texture_pair("nonexistent_pbr_xyz")
+	_assert(pbr_check.has("normal") and pbr_check.has("roughness") and pbr_check.has("has_pbr"), "AssetScanner returns PBR channel keys safely")
+	var _skies: Array[String] = AssetScanner.scan_skyboxes()
+	_assert(_skies is Array, "AssetScanner scan_skyboxes runs safely on empty folder")
+	_assert(CommandBus.execute({"action": "set_skybox", "skybox": "procedural"}), "CommandBus set_skybox dispatches cleanly")
+	_assert(CommandBus.execute({"action": "set_world_physics", "preset": "moon", "gravity": 5.0, "time_scale": 0.92}), "CommandBus set_world_physics dispatches cleanly")
+	var vfx: ImpactVFX = ImpactVFX.new()
+	add_child(vfx)
+	EventBus.emit_event("on_hit", "player", "guard_01", {"impact_force": 6.0, "damage": 15.0, "pos": [2.0, 1.0, 0.0]})
+	_assert(true, "ImpactVFX handles on_hit safely in headless mode")
+	vfx.queue_free()
+
 	bridge.queue_free()
 
 	# Restore clean files

@@ -74,6 +74,8 @@ fi
 if [ -n "$GODOT_CMD" ]; then
   echo "Refreshing Godot class cache (--import)..."
   "$GODOT_CMD" --headless --path "$SCRIPT_DIR" --import >/dev/null 2>&1 || true
+  mkdir -p "$SCRIPT_DIR/.godot"
+  git rev-parse HEAD > "$SCRIPT_DIR/.godot/last_import_head" 2>/dev/null || true
 fi
 
 # Re-run verification gate if jq is installed

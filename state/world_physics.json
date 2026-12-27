@@ -1,0 +1,8 @@
+{
+	"preset": "earth",
+	"gravity": 18.0,
+	"time_scale": 1.0,
+	"player_speed_scale": 1.0,
+	"jump_scale": 1.0,
+	"notes": "LLM-tunable world physics. Send set_world_physics via bridge/command_in.json or WebSocket :8765."
+}

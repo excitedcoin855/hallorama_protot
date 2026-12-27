@@ -35,6 +35,8 @@ signal mission_start_requested(mission_id: String)
 signal mission_complete_requested(mission_id: String)
 signal mission_reset_requested()
 signal missions_updated()
+signal skybox_changed(skybox_file: String)
+signal world_physics_updated(params: Dictionary)
 
 const VALID_HOSTILITY: Array[String] = ["hostile", "neutral", "friendly", "attracted"]
 const VALID_MOVEMENT_MODES: Array[String] = ["static", "guard_look", "patrol", "follow"]
@@ -131,6 +133,10 @@ func execute(cmd: Dictionary) -> bool:
 			ok = true
 		"spawn_template":
 			ok = _cmd_spawn_template(cmd)
+		"set_skybox":
+			ok = _cmd_set_skybox(cmd)
+		"set_world_physics":
+			ok = _cmd_set_world_physics(cmd)
 		"undo":
 			ok = undo_last()
 			return ok
@@ -533,3 +539,24 @@ func _cmd_spawn_template(cmd: Dictionary) -> bool:
 		push_warning("CommandBus: template '%s' not found" % tid)
 		return false
 	return _cmd_spawn_entity(spawn_cmd)
+
+func _cmd_set_skybox(cmd: Dictionary) -> bool:
+	var fname: String = str(cmd.get("skybox", cmd.get("file", "procedural"))).strip_edges()
+	if fname.is_empty():
+		fname = "procedural"
+	StateRegistry.graphics["skybox"] = fname
+	skybox_changed.emit(fname)
+	return true
+
+func _cmd_set_world_physics(cmd: Dictionary) -> bool:
+	var out: Dictionary = {}
+	if cmd.has("preset"):
+		out["preset"] = str(cmd["preset"])
+	if cmd.has("gravity"):
+		out["gravity"] = clampf(float(cmd["gravity"]), 1.0, 60.0)
+	if cmd.has("time_scale"):
+		out["time_scale"] = clampf(float(cmd["time_scale"]), 0.1, 2.5)
+	if out.is_empty():
+		return false
+	world_physics_updated.emit(out)
+	return true

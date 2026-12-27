@@ -17,6 +17,7 @@ const CATEGORY_DIRS: Dictionary = {
 	"animations": "res://assets/animations",
 	"textures_high": "res://assets/textures/high",
 	"textures_ps2": "res://assets/textures/ps2",
+	"lighting": "res://assets/lighting",
 	"audio_sfx": "res://assets/audio/sfx",
 	"audio_music": "res://assets/audio/music",
 	"audio_dialogue": "res://assets/audio/dialogue",
@@ -32,10 +33,11 @@ const CATEGORY_DIRS: Dictionary = {
 }
 
 const FOLDER_NOTES: Dictionary = {
-	"models": "Drop 3D models (.glb, .gltf) here. They auto-appear in F1 Spawner.",
+	"models": "Drop 3D models (.glb, .gltf) here. Buildings/worlds auto-generate trimesh collision. Optional collider_model supported for AI worlds (e.g. Marble).",
 	"animations": "Drop animation clips (.glb, .gltf, .anim, .tres, .res) here for F3 Cinema.",
-	"textures_high": "Drop high-res PBR textures (.png, .jpg, .webp) here.",
+	"textures_high": "Drop PBR textures (.png, .jpg, .webp). Auto-pairs _albedo/_diff/_col, _normal/_nrm/_nor_gl, and _roughness/_rough/_orm.",
 	"textures_ps2": "Drop low-res nearest-neighbor PS2 textures (.png, .jpg, .webp) here.",
+	"lighting": "Drop HDRI or equirectangular sky panoramas (.hdr, .exr, .png, .jpg) from Poly Haven / Skybox AI here. Select live in F4.",
 	"audio_sfx": "Drop sound effects (.ogg, .wav, .mp3) here.",
 	"audio_music": "Drop background music tracks (.ogg, .wav, .mp3) here.",
 	"audio_dialogue": "Drop voice / dialogue clips (.ogg, .wav, .mp3) here.",
@@ -94,7 +96,11 @@ static func classify_file(path: String) -> String:
 			return "models"
 		"anim", "tres", "res":
 			return "animations"
+		"hdr", "exr":
+			return "lighting"
 		"png", "jpg", "jpeg", "webp":
+			if fname.contains("hdri") or fname.contains("skybox") or fname.contains("panorama") or fname.contains("equirect"):
+				return "lighting"
 			if fname.contains("ps2") or fname.contains("lowres") or fname.contains("retro"):
 				return "textures_ps2"
 			if fname.contains("icon") or fname.contains("ui_") or fname.contains("portrait") or fname.contains("hud"):

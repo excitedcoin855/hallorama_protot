@@ -55,6 +55,30 @@ func _build_ui() -> void:
 	_add_feel_slider(vbox, "fluid_drag", "Fluid Drag", 0.0, 5.0, 0.1)
 
 	vbox.add_child(HSeparator.new())
+	var wp_lbl: Label = Label.new()
+	wp_lbl.text = "World Physics Presets (LLM-Ready — state/world_physics.json):"
+	vbox.add_child(wp_lbl)
+	var wp_row: HBoxContainer = HBoxContainer.new()
+	var wp_presets: Dictionary = {
+		"Earth (18)": {"preset": "earth", "gravity": 18.0, "time_scale": 1.0},
+		"Moon (5)": {"preset": "moon", "gravity": 5.0, "time_scale": 0.92},
+		"Heavy (32)": {"preset": "heavy", "gravity": 32.0, "time_scale": 1.0},
+		"Slow-Mo (0.5x)": {"preset": "slow_mo", "gravity": 12.0, "time_scale": 0.5},
+	}
+	for wn_v: Variant in wp_presets.keys():
+		var wn: String = str(wn_v)
+		var b_wp: Button = Button.new()
+		b_wp.text = wn
+		b_wp.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b_wp.pressed.connect(func() -> void:
+			var cmd: Dictionary = (wp_presets[wn] as Dictionary).duplicate(true)
+			cmd["action"] = "set_world_physics"
+			CommandBus.execute(cmd)
+		)
+		wp_row.add_child(b_wp)
+	vbox.add_child(wp_row)
+
+	vbox.add_child(HSeparator.new())
 
 	var trig_header: HBoxContainer = HBoxContainer.new()
 	var trig_lbl: Label = Label.new()

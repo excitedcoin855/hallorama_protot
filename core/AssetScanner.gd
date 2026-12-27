@@ -6,6 +6,7 @@ const ANIMS_DIR: String = "res://assets/animations"
 const AUDIO_DIR: String = "res://assets/audio"
 const TEX_HIGH_DIR: String = "res://assets/textures/high"
 const TEX_PS2_DIR: String = "res://assets/textures/ps2"
+const LIGHTING_DIR: String = "res://assets/lighting"
 
 const PRIMITIVE_MODELS: Array[String] = [
 	"primitive_building_box",
@@ -23,6 +24,15 @@ static func scan_models() -> Array[String]:
 		if not out.has(item):
 			out.append(item)
 	return out
+
+static func scan_skyboxes() -> Array[String]:
+	return _list_with_exts(LIGHTING_DIR, [".hdr", ".exr", ".png", ".jpg", ".jpeg", ".webp"])
+
+static func load_skybox_texture(fname: String) -> Texture2D:
+	if fname.is_empty():
+		return null
+	var res_path: String = "%s/%s" % [LIGHTING_DIR, fname]
+	return _try_load_tex(res_path)
 
 static func scan_animations() -> Array[String]:
 	var out: Array[String] = _list_with_exts(ANIMS_DIR, [".glb", ".gltf", ".anim", ".tres", ".res"])
@@ -64,8 +74,19 @@ static func scan_textures_ps2() -> Array[String]:
 	return _list_with_exts(TEX_PS2_DIR, [".png", ".jpg", ".jpeg", ".webp"])
 
 static func load_texture_pair(base_name: String) -> Dictionary:
-	var high_tex: Texture2D = _try_load_tex("%s/%s.png" % [TEX_HIGH_DIR, base_name])
-	var ps2_tex: Texture2D = _try_load_tex("%s/%s.png" % [TEX_PS2_DIR, base_name])
+	var high_tex: Texture2D = _find_first_tex(TEX_HIGH_DIR, [
+		base_name, base_name + "_albedo", base_name + "_diff", base_name + "_diffuse",
+		base_name + "_col", base_name + "_color", base_name + "_basecolor",
+	])
+	var ps2_tex: Texture2D = _find_first_tex(TEX_PS2_DIR, [
+		base_name, base_name + "_ps2", base_name + "_albedo", base_name + "_diff",
+	])
+	var normal_tex: Texture2D = _find_first_tex(TEX_HIGH_DIR, [
+		base_name + "_normal", base_name + "_nrm", base_name + "_nor_gl", base_name + "_nor",
+	])
+	var rough_tex: Texture2D = _find_first_tex(TEX_HIGH_DIR, [
+		base_name + "_roughness", base_name + "_rough", base_name + "_orm",
+	])
 
 	if high_tex == null:
 		high_tex = get_fallback_high_texture()
@@ -76,7 +97,18 @@ static func load_texture_pair(base_name: String) -> Dictionary:
 	return {
 		"high": high_tex,
 		"ps2": ps2_tex,
+		"normal": normal_tex,
+		"roughness": rough_tex,
+		"has_pbr": (normal_tex != null or rough_tex != null),
 	}
+
+static func _find_first_tex(res_dir: String, stems: Array[String]) -> Texture2D:
+	for stem: String in stems:
+		for ext: String in [".png", ".jpg", ".jpeg", ".webp"]:
+			var tex: Texture2D = _try_load_tex("%s/%s%s" % [res_dir, stem, ext])
+			if tex != null:
+				return tex
+	return null
 
 static func get_fallback_high_texture() -> Texture2D:
 	if _cached_high_tex != null:
