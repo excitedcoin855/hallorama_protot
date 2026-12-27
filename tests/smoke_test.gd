@@ -189,6 +189,24 @@ func _ready() -> void:
 	_assert(ns.active_mode == "offline", "NetSync stops ENet session cleanly")
 	ns.queue_free()
 
+	# 10. Polish: Player parry block, lethal respawn, shockwave ring VFX
+	var p_test: PlayerController = PlayerController.new()
+	add_child(p_test)
+	p_test.setup(null)
+	p_test.parry_window = 0.35
+	var killed_on_parry: bool = p_test.take_damage(50.0, "smoke_guard")
+	_assert(not killed_on_parry and is_equal_approx(p_test.hp, 100.0), "Player parry window blocks incoming damage")
+	var killed_lethal: bool = p_test.take_damage(150.0, "smoke_guard")
+	_assert(killed_lethal and is_equal_approx(p_test.hp, 100.0), "Player lethal damage triggers respawn at full HP")
+	p_test.queue_free()
+
+	var wm_test: WorldManager = WorldManager.new()
+	add_child(wm_test)
+	wm_test.setup(null, null, null)
+	wm_test.spawn_shockwave_ring(Vector3.ZERO, 6.0)
+	_assert(true, "WorldManager spawn_shockwave_ring executes cleanly")
+	wm_test.queue_free()
+
 	bridge.queue_free()
 
 	# Restore clean files

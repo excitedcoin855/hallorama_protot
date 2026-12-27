@@ -5,11 +5,26 @@ var _entity_nodes: Dictionary = {}
 var _player_ref: Node3D = null
 var _graphics: GraphicsManager = null
 var _trigger_eval: TriggerEvaluator = null
+var _selection_ring: MeshInstance3D = null
+var _shockwaves: Array[Dictionary] = []
 
 func setup(player_ref: Node3D, graphics: GraphicsManager, trigger_eval: TriggerEvaluator) -> void:
 	_player_ref = player_ref
 	_graphics = graphics
 	_trigger_eval = trigger_eval
+
+	# Selection highlight ring follows StateRegistry.selected_entity_id
+	_selection_ring = MeshInstance3D.new()
+	var s_torus: TorusMesh = TorusMesh.new()
+	s_torus.inner_radius = 0.72
+	s_torus.outer_radius = 0.88
+	_selection_ring.mesh = s_torus
+	var s_mat: StandardMaterial3D = StandardMaterial3D.new()
+	s_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	s_mat.albedo_color = Color(0.25, 0.92, 1.0, 0.9)
+	_selection_ring.material_override = s_mat
+	_selection_ring.visible = false
+	add_child(_selection_ring)
 
 	CommandBus.entity_spawned.connect(_on_entity_spawned)
 	CommandBus.entity_deleted.connect(_on_entity_deleted)
@@ -18,6 +33,38 @@ func setup(player_ref: Node3D, graphics: GraphicsManager, trigger_eval: TriggerE
 	CommandBus.entity_teleported.connect(_on_entity_teleported)
 	CommandBus.photo_mode_changed.connect(_on_photo_mode_changed)
 	CommandBus.region_changed.connect(_on_region_changed)
+
+func _process(delta: float) -> void:
+	# Track F1 selected entity ring
+	if _selection_ring != null:
+		var sel_id: String = StateRegistry.selected_entity_id
+		var sel_node: Node3D = get_entity_node(sel_id) if not sel_id.is_empty() else null
+		if sel_node != null:
+			_selection_ring.visible = true
+			_selection_ring.global_position = sel_node.global_position + Vector3(0.0, 0.08, 0.0)
+			var pulse: float = 1.0 + sin(Time.get_ticks_msec() * 0.008) * 0.08
+			_selection_ring.scale = Vector3(pulse, 1.0, pulse)
+		else:
+			_selection_ring.visible = false
+
+	# Animate expanding groundbreak shockwave rings
+	for i: int in range(_shockwaves.size() - 1, -1, -1):
+		var sw: Dictionary = _shockwaves[i]
+		var mesh_node: MeshInstance3D = sw["node"] as MeshInstance3D
+		var elapsed: float = float(sw["elapsed"]) + delta
+		var life: float = float(sw["life"])
+		if elapsed >= life or not is_instance_valid(mesh_node):
+			if is_instance_valid(mesh_node):
+				mesh_node.queue_free()
+			_shockwaves.remove_at(i)
+			continue
+		sw["elapsed"] = elapsed
+		var frac: float = elapsed / maxf(life, 0.01)
+		var cur_scale: float = lerpf(0.6, float(sw["radius"]), frac)
+		mesh_node.scale = Vector3(cur_scale, 1.0, cur_scale)
+		var mat: StandardMaterial3D = mesh_node.material_override as StandardMaterial3D
+		if mat != null:
+			mat.albedo_color.a = clampf(1.0 - frac, 0.0, 1.0) * 0.85
 
 func clear_all_entities() -> void:
 	for k: Variant in _entity_nodes.keys():
@@ -58,11 +105,15 @@ func apply_knockback(target_id: String, impulse: Vector3, _ragdoll_blend: float)
 		(node as NPCEntity).apply_knockback(impulse)
 
 func apply_damage(target_id: String, amount: float, source_id: String = "player") -> void:
+	if target_id == "player" and _player_ref is PlayerController:
+		(_player_ref as PlayerController).take_damage(amount, source_id)
+		return
 	var node: Node3D = get_entity_node(target_id)
 	if node is NPCEntity:
 		(node as NPCEntity).take_damage(amount, source_id)
 
 func apply_radial_impulse(center: Vector3, radius: float, force: float) -> int:
+	spawn_shockwave_ring(center, radius)
 	var affected: int = 0
 	for k: Variant in _entity_nodes.keys():
 		var node: Node = _entity_nodes[k]
@@ -77,6 +128,21 @@ func apply_radial_impulse(center: Vector3, radius: float, force: float) -> int:
 				npc.apply_knockback(dir * force * falloff + Vector3(0.0, 5.5 * falloff, 0.0))
 				affected += 1
 	return affected
+
+func spawn_shockwave_ring(center: Vector3, radius: float) -> void:
+	var ring: MeshInstance3D = MeshInstance3D.new()
+	var torus: TorusMesh = TorusMesh.new()
+	torus.inner_radius = 0.85
+	torus.outer_radius = 1.0
+	ring.mesh = torus
+	var mat: StandardMaterial3D = StandardMaterial3D.new()
+	mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	mat.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	mat.albedo_color = Color(1.0, 0.72, 0.22, 0.85)
+	ring.material_override = mat
+	ring.position = Vector3(center.x, 0.18, center.z)
+	add_child(ring)
+	_shockwaves.append({"node": ring, "elapsed": 0.0, "life": 0.42, "radius": maxf(radius, 1.5)})
 
 func _on_entity_spawned(data: Dictionary) -> void:
 	var eid: String = str(data.get("id", ""))

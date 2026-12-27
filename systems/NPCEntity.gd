@@ -19,8 +19,10 @@ var _clip_timer: float = 0.0
 var _player_ref: Node3D = null
 var _mesh_instance: MeshInstance3D = null
 var _indicator_mat: StandardMaterial3D = null
+var _status_label: Label3D = null
 var _knockback_vel: Vector3 = Vector3.ZERO
 var _telemetry_timer: float = 0.0
+var _attack_cooldown: float = 0.0
 
 func setup(data: Dictionary, player_ref: Node3D, swappable_mat: Material) -> void:
 	entity_id = str(data.get("id", "npc_01"))
@@ -67,7 +69,17 @@ func setup(data: Dictionary, player_ref: Node3D, swappable_mat: Material) -> voi
 	_indicator_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	halo.material_override = _indicator_mat
 	add_child(halo)
+
+	# Compact billboard name + HP indicator
+	_status_label = Label3D.new()
+	_status_label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+	_status_label.no_depth_test = true
+	_status_label.pixel_size = 0.008
+	_status_label.position = Vector3(0.0, 2.48, 0.0)
+	_status_label.outline_size = 6
+	add_child(_status_label)
 	_update_hostility_color()
+	_refresh_label()
 
 	CommandBus.hostility_changed.connect(_on_hostility_changed)
 	CommandBus.movement_mode_changed.connect(_on_movement_mode_changed)
@@ -94,8 +106,11 @@ func take_damage(amount: float, source_id: String = "player") -> bool:
 		if _mesh_instance != null:
 			_mesh_instance.rotation_degrees.z = 90.0
 			_mesh_instance.position.y = 0.35
+		_update_hostility_color()
+		_refresh_label()
 		EventBus.emit_event("on_kill", source_id, entity_id, {"final_damage": amount})
 		return true
+	_refresh_label()
 	return false
 
 func play_clip(clip_name: String, speed: float = 1.0) -> void:
@@ -103,6 +118,8 @@ func play_clip(clip_name: String, speed: float = 1.0) -> void:
 	_clip_timer = maxf(0.5, 1.5 / maxf(speed, 0.1))
 
 func _physics_process(delta: float) -> void:
+	if _attack_cooldown > 0.0:
+		_attack_cooldown = maxf(0.0, _attack_cooldown - delta)
 	if frozen:
 		return
 
@@ -120,8 +137,18 @@ func _physics_process(delta: float) -> void:
 	if hostility == "hostile" and _player_ref != null:
 		var to_p: Vector3 = _player_ref.global_position - global_position
 		to_p.y = 0.0
-		if to_p.length() > 1.8:
+		var dist: float = to_p.length()
+		if dist > 1.8:
 			move_dir = to_p.normalized()
+		elif dist <= 2.15 and _attack_cooldown <= 0.0:
+			_attack_cooldown = 1.4
+			var strike_dir: Vector3 = to_p.normalized() if dist > 0.05 else Vector3.FORWARD
+			_clip_timer = 0.25
+			EventBus.emit_event("on_hit", entity_id, "player", {
+				"impact_force": 3.0,
+				"vector": StateRegistry.vec3_to_arr(strike_dir),
+				"pos": StateRegistry.vec3_to_arr(_player_ref.global_position),
+			})
 	elif movement_mode == "patrol" and not waypoints.is_empty():
 		var target_wp: Vector3 = waypoints[current_waypoint_idx % waypoints.size()]
 		var to_wp: Vector3 = target_wp - global_position
@@ -162,11 +189,30 @@ func _physics_process(delta: float) -> void:
 		_telemetry_timer = 0.0
 		StateRegistry.update_entity_transform(entity_id, global_position, rotation_degrees.y)
 
+func _refresh_label() -> void:
+	if _status_label == null:
+		return
+	if defeated:
+		_status_label.text = "%s [KO]" % entity_id
+		_status_label.modulate = Color(0.65, 0.65, 0.65)
+		return
+	_status_label.text = "%s\nHP %.0f/%.0f" % [entity_id, hp, max_hp]
+	match hostility:
+		"hostile":
+			_status_label.modulate = Color(1.0, 0.42, 0.42)
+		"friendly":
+			_status_label.modulate = Color(0.45, 1.0, 0.58)
+		"attracted":
+			_status_label.modulate = Color(1.0, 0.58, 0.92)
+		_:
+			_status_label.modulate = Color(1.0, 0.88, 0.42)
+
 func _on_hostility_changed(eid: String, state: String) -> void:
 	if eid != entity_id:
 		return
 	hostility = state
 	_update_hostility_color()
+	_refresh_label()
 
 func _on_movement_mode_changed(eid: String, mode: String) -> void:
 	if eid != entity_id:

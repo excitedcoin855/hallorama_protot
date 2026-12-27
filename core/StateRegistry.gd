@@ -28,6 +28,8 @@ var player_telemetry: Dictionary = {
 	"vel": [0.0, 0.0, 0.0],
 	"state": "IDLE",
 	"in_fluid": false,
+	"hp": 100.0,
+	"max_hp": 100.0,
 }
 var selected_entity_id: String = ""
 var next_spawn_counter: int = 1
@@ -85,12 +87,14 @@ func update_entity_transform(entity_id: String, pos: Vector3, rot_y_deg: float) 
 	entry["pos"] = vec3_to_arr(pos)
 	entry["rot_y"] = snappedf(rot_y_deg, 0.1)
 
-func update_player_telemetry(pos: Vector3, vel: Vector3, state_name: String, in_fluid: bool) -> void:
+func update_player_telemetry(pos: Vector3, vel: Vector3, state_name: String, in_fluid: bool, hp: float = 100.0, max_hp: float = 100.0) -> void:
 	player_telemetry = {
 		"pos": vec3_to_arr(pos),
 		"vel": vec3_to_arr(vel),
 		"state": state_name,
 		"in_fluid": in_fluid,
+		"hp": snappedf(hp, 0.1),
+		"max_hp": snappedf(max_hp, 0.1),
 	}
 
 func allocate_entity_id(prefix: String) -> String:

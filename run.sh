@@ -14,6 +14,15 @@ else
   exit 1
 fi
 
+VER="$("$BIN" --headless --version 2>/dev/null || "$BIN" --version 2>/dev/null || echo "unknown")"
+case "$VER" in
+  4.*) ;;
+  *)
+    echo "ERROR: Hallorama Protot requires Godot 4.x (found: $VER)"
+    exit 1
+    ;;
+esac
+
 if [ ! -f ".godot/global_script_class_cache.cfg" ]; then
   echo "First run detected — building Godot class cache (--import)..."
   "$BIN" --headless --path . --import

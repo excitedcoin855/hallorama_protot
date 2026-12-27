@@ -193,6 +193,39 @@ func _build_ui() -> void:
 	snap_cfg_row.add_child(_rot_spin)
 	vbox.add_child(snap_cfg_row)
 
+	var quick_row: HBoxContainer = HBoxContainer.new()
+	var btn_squad: Button = Button.new()
+	btn_squad.text = "Spawn Squad (3)"
+	btn_squad.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_squad.pressed.connect(func() -> void:
+		var base_p: Vector3 = StateRegistry.arr_to_vec3(StateRegistry.player_telemetry.get("pos", [0.0, 0.0, 6.0]))
+		for idx: int in range(3):
+			var offset: Vector3 = Vector3((idx - 1) * 2.5, 0.0, -5.0)
+			CommandBus.execute({
+				"action": "spawn_entity",
+				"category": "character",
+				"model": "primitive_npc_capsule",
+				"pos": StateRegistry.vec3_to_arr(base_p + offset),
+				"hostility": "hostile",
+				"movement_mode": "guard_look",
+				"hp": 80.0,
+				"max_hp": 80.0,
+				"waypoints": [],
+			})
+		_status_label.text = "Spawned hostile squad of 3 ahead of player."
+	)
+	quick_row.add_child(btn_squad)
+
+	var btn_home: Button = Button.new()
+	btn_home.text = "Reset Player"
+	btn_home.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_home.pressed.connect(func() -> void:
+		CommandBus.execute({"action": "teleport_entity", "id": "player", "pos": [0.0, 0.1, 6.0]})
+		_status_label.text = "Teleported player to spawn."
+	)
+	quick_row.add_child(btn_home)
+	vbox.add_child(quick_row)
+
 	_status_label = Label.new()
 	_status_label.text = "Ready."
 	vbox.add_child(_status_label)

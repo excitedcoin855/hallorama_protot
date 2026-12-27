@@ -13,6 +13,9 @@ var frozen: bool = false
 var attack_cooldown: float = 0.0
 var attack_range: float = 3.2
 var parry_window: float = 0.0
+var hp: float = 100.0
+var max_hp: float = 100.0
+var spawn_pos: Vector3 = Vector3(0.0, 0.1, 6.0)
 
 var _camera_rig: CameraRig = null
 var _mesh_instance: MeshInstance3D = null
@@ -56,7 +59,7 @@ func setup(camera_rig: CameraRig) -> void:
 	_visor_instance.material_override = vmat
 	add_child(_visor_instance)
 
-	global_position = Vector3(0.0, 0.1, 6.0)
+	global_position = spawn_pos
 	CommandBus.feel_updated.connect(_on_feel_updated)
 	CommandBus.camera_mode_changed.connect(_on_camera_mode_changed)
 	CommandBus.photo_mode_changed.connect(_on_photo_mode_changed)
@@ -81,6 +84,33 @@ func set_in_fluid(active: bool) -> void:
 
 func set_frozen(active: bool) -> void:
 	frozen = active
+
+func take_damage(amount: float, source_id: String = "enemy") -> bool:
+	if amount <= 0.0:
+		return false
+	if parry_window > 0.0:
+		# Perfect parry blocks damage and reflects stagger back to attacker
+		parry_window = 0.0
+		var fwd: Vector3 = _camera_rig.get_flat_forward() if _camera_rig != null else -global_transform.basis.z.normalized()
+		EventBus.emit_event("on_hit", "player", source_id, {
+			"impact_force": 8.0,
+			"vector": StateRegistry.vec3_to_arr(fwd),
+			"parried": true,
+		})
+		return false
+	hp = maxf(0.0, hp - amount)
+	if hp <= 0.0:
+		EventBus.emit_event("on_kill", source_id, "player", {"final_damage": amount})
+		respawn()
+		return true
+	_report_telemetry()
+	return false
+
+func respawn() -> void:
+	hp = max_hp
+	velocity = Vector3.ZERO
+	global_position = spawn_pos
+	_report_telemetry()
 
 func _physics_process(delta: float) -> void:
 	if attack_cooldown > 0.0:
@@ -128,14 +158,14 @@ func _physics_process(delta: float) -> void:
 	velocity.x = blended_h.x
 	velocity.z = blended_h.z
 
-	if Input.is_action_just_pressed("jump") and (is_on_floor() or in_fluid):
+	if InputMap.has_action("jump") and Input.is_action_just_pressed("jump") and (is_on_floor() or in_fluid):
 		velocity.y = jump_velocity * (0.75 if in_fluid else 1.0)
 
-	if Input.is_action_just_pressed("parry") and not _is_ui_blocking():
+	if InputMap.has_action("parry") and Input.is_action_just_pressed("parry") and not _is_ui_blocking():
 		parry_window = 0.35
 		state = PlayerState.PARRY
 
-	if Input.is_action_just_pressed("attack") and attack_cooldown <= 0.0 and not _is_ui_blocking():
+	if InputMap.has_action("attack") and Input.is_action_just_pressed("attack") and attack_cooldown <= 0.0 and not _is_ui_blocking():
 		perform_attack()
 
 	if wish_dir.length_squared() > 0.02:
@@ -226,4 +256,4 @@ func get_state_name() -> String:
 	return "IDLE"
 
 func _report_telemetry() -> void:
-	StateRegistry.update_player_telemetry(global_position, velocity, get_state_name(), in_fluid)
+	StateRegistry.update_player_telemetry(global_position, velocity, get_state_name(), in_fluid, hp, max_hp)

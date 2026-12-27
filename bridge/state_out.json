@@ -1,5 +1,5 @@
 {
-	"timestamp": 1798395535,
+	"timestamp": 1798396132,
 	"region_id": "sandbox_01",
 	"graphics_preset": "high",
 	"camera_mode": "third_person",
@@ -23,7 +23,9 @@
 			0.0
 		],
 		"state": "IDLE",
-		"in_fluid": false
+		"in_fluid": false,
+		"hp": 100.0,
+		"max_hp": 100.0
 	},
 	"active_story_node": "m_01",
 	"entities": [
