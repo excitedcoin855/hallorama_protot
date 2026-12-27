@@ -150,10 +150,14 @@ func _ready() -> void:
 	games_menu.setup()
 	games_menu.game_switched.connect(_on_game_switched)
 
+	var build_studio: BuildMoveStudio = BuildMoveStudio.new()
+	build_studio.name = "BuildMoveStudio"
+
 	_menu_router = MenuRouter.new()
 	_menu_router.name = "MenuRouter"
 	add_child(_menu_router)
-	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu, import_menu, games_menu)
+	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu, import_menu, games_menu, build_studio)
+	build_studio.setup(_camera_rig)
 	_cinema_runner.cutscene_started.connect(func(_cid: String) -> void: _menu_router.set_cinema_bars(true))
 	_cinema_runner.cutscene_finished.connect(func(_cid: String) -> void: _menu_router.set_cinema_bars(false))
 	_cinema_runner.playback_updated.connect(func(_cur: float, _dur: float, is_playing: bool) -> void:

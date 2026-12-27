@@ -31,6 +31,9 @@ static func scan_models() -> Array[String]:
 			out.append(item)
 	return out
 
+static func scan_external_models() -> Array[String]:
+	return _list_with_exts(MODELS_DIR, [".glb", ".gltf"])
+
 static func is_primitive_model(model_name: String) -> bool:
 	return PRIMITIVE_MODELS.has(model_name)
 

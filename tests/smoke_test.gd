@@ -416,6 +416,24 @@ func _ready() -> void:
 	_assert(str(StateRegistry.get_entity("_smoke_edit_obj").get("model", "")) == "primitive_building_box", "CommandBus undo restores previous entity model")
 	CommandBus.execute({"action": "delete_entity", "id": "_smoke_edit_obj"})
 
+	# 19. BuildMoveStudio & scan_external_models
+	var _ext_models: Array[String] = AssetScanner.scan_external_models()
+	_assert(_ext_models is Array, "AssetScanner scan_external_models runs safely")
+	var bms: BuildMoveStudio = BuildMoveStudio.new()
+	add_child(bms)
+	bms.setup(null)
+	bms.spawn_model_ahead("primitive_cone", "building")
+	_assert(not StateRegistry.selected_entity_id.is_empty() and StateRegistry.has_entity(StateRegistry.selected_entity_id), "BuildMoveStudio spawns and auto-selects object")
+	var spawned_id: String = StateRegistry.selected_entity_id
+	var p_before: Vector3 = StateRegistry.arr_to_vec3(StateRegistry.get_entity(spawned_id).get("pos", [0.0, 0.0, 0.0]))
+	bms._nudge_local(Vector3.UP)
+	var p_after: Vector3 = StateRegistry.arr_to_vec3(StateRegistry.get_entity(spawned_id).get("pos", [0.0, 0.0, 0.0]))
+	_assert(p_after.y > p_before.y + 0.5, "BuildMoveStudio move pad nudges selected object upward")
+	bms._rotate_selected(45.0)
+	_assert(is_equal_approx(float(StateRegistry.get_entity(spawned_id).get("rot_y", 0.0)), 45.0), "BuildMoveStudio rotates selected object cleanly")
+	CommandBus.execute({"action": "delete_entity", "id": spawned_id})
+	bms.queue_free()
+
 	bridge.queue_free()
 
 	# Restore clean files

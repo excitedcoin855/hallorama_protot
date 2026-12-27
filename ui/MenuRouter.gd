@@ -33,6 +33,7 @@ var _story_menu: StoryCinemaMenu = null
 var _collab_menu: CollabMenu = null
 var _import_menu: AssetImportMenu = null
 var _games_menu: GameHubMenu = null
+var _build_studio: BuildMoveStudio = null
 
 func setup(
 	dev_menu: DevMenu,
@@ -42,7 +43,8 @@ func setup(
 	console_menu: CommandConsole,
 	collab_menu: CollabMenu = null,
 	import_menu: AssetImportMenu = null,
-	games_menu: GameHubMenu = null
+	games_menu: GameHubMenu = null,
+	build_studio: BuildMoveStudio = null
 ) -> void:
 	layer = 10
 	_dev_menu = dev_menu
@@ -51,6 +53,7 @@ func setup(
 	_collab_menu = collab_menu
 	_import_menu = import_menu
 	_games_menu = games_menu
+	_build_studio = build_studio
 
 	# Cinematic letterbox bars (drawn behind menus, animated during live cutscenes)
 	_letterbox_top = ColorRect.new()
@@ -82,6 +85,9 @@ func setup(
 	bar_row.add_theme_constant_override("separation", 4)
 	_hud_bar.add_child(bar_row)
 
+	if build_studio != null:
+		_add_bar_btn(bar_row, "BUILD", "B Build / Move")
+		(_bar_buttons["BUILD"] as Button).modulate = Color(0.58, 1.0, 0.72)
 	_add_bar_btn(bar_row, "F1", "F1 Dev")
 	_add_bar_btn(bar_row, "F2", "F2 Feel")
 	_add_bar_btn(bar_row, "F3", "F3 Story")
@@ -241,14 +247,25 @@ func setup(
 		_register_panel("F10", games_menu, "F10 — Multi-Game Hub", Vector2(700.0, 540.0))
 		games_menu.close_requested.connect(close_all)
 
+	if build_studio != null:
+		build_studio.visible = false
+		add_child(build_studio)
+		build_studio.close_requested.connect(close_all)
+		build_studio.assets_changed.connect(func(msg: String) -> void:
+			if _dev_menu != null:
+				_dev_menu.refresh_assets()
+			show_toast(msg)
+		)
+		_panels["BUILD"] = build_studio
+
 	var help_panel: PanelContainer = PanelContainer.new()
 	help_panel.custom_minimum_size = Vector2(540.0, 0.0)
 	UITheme.style_panel(help_panel, Color(0.55, 0.72, 0.98, 0.95))
 	var h_lbl: Label = Label.new()
 	h_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
-	h_lbl.text = "QUICK CONTROLS & WORKFLOW\n• Every menu has a title bar: drag to move, S / M / L size presets, □ maximize/restore, ◢ corner resize!\n• Move: WASD  |  Jump: Space  |  Attack: Left Click  |  Parry: Right Click  |  Talk: E\n• Camera: V (1st/3rd Person)  |  P (Photo Mode + Scroll Zoom)  |  G (Groundbreak)\n• Play Mode: Tab (hides editor UI)  |  Undo: Ctrl+Z  |  Quick Actions: Ctrl+K\n• Menus: F1 Dev/Character Templates · F2 Feel/Triggers · F3 Story/Missions/Cutscenes · F4 Potato→Max Graphics · F6 Console/WS/Co-op · F7 Collab · F8 Import · F10 Multi-Game Hub\n• Update anytime: ./update.sh  (or click 'Update Hallorama Protot')\n• Export a game: ./export.sh linux <slug>  or  ./export.sh windows <slug>"
+	h_lbl.text = "QUICK CONTROLS & WORKFLOW\n• EASIEST START: Press B (or green 'B Build / Move' button) to add external files, click objects, and move them with big buttons!\n• Every menu has a title bar: drag to move, S / M / L size presets, □ maximize/restore, ◢ corner resize!\n• Move: WASD  |  Jump: Space  |  Attack: Left Click  |  Parry: Right Click  |  Talk: E\n• Camera: V (1st/3rd Person)  |  P (Photo Mode + Scroll Zoom)  |  G (Groundbreak)\n• Play Mode: Tab (hides editor UI)  |  Undo: Ctrl+Z  |  Quick Actions: Ctrl+K\n• Menus: B Build/Move · F1 Dev/Templates/Entity Editor · F2 Feel/Triggers · F3 Story/Missions/Cutscenes · F4 Potato→Max Graphics · F6 Console/WS/Co-op · F7 Collab · F8 Import · F10 Multi-Game Hub\n• Update anytime: ./update.sh  (or click 'Update Hallorama Protot')\n• Export a game: ./export.sh linux <slug>  or  ./export.sh windows <slug>"
 	help_panel.add_child(h_lbl)
-	_register_panel("HELP", help_panel, "Help & Quick Reference", Vector2(580.0, 360.0))
+	_register_panel("HELP", help_panel, "Help & Quick Reference", Vector2(580.0, 380.0))
 
 	var vp: Viewport = get_viewport()
 	if vp != null:
@@ -345,6 +362,8 @@ func _on_palette_submit(raw: String) -> void:
 			set_play_mode(true)
 		"fps":
 			toggle_fps()
+		"build", "move", "add":
+			toggle_panel("BUILD")
 		"dev", "spawn", "templates", "characters":
 			toggle_panel("F1")
 		"feel", "triggers":
@@ -406,6 +425,8 @@ func refresh_after_game_switch(display_title: String) -> void:
 		_import_menu.refresh_list()
 	if _games_menu != null:
 		_games_menu.refresh_games()
+	if _build_studio != null:
+		_build_studio.refresh_all()
 	show_toast("Switched game -> %s" % display_title, 3.0)
 	_refresh_status_hud()
 
@@ -430,9 +451,16 @@ func set_play_mode(enabled: bool) -> void:
 	if _status_panel != null:
 		_status_panel.visible = not enabled
 	if enabled:
-		show_toast("Play Mode ON — press Tab or F1-F10 for editor menus", 2.4)
+		show_toast("Play Mode ON — press Tab or B / F1-F10 for editor menus", 2.4)
 
 func _on_files_dropped(files: PackedStringArray) -> void:
+	if _build_studio != null:
+		_build_studio.import_and_use_paths(files)
+		if _dev_menu != null:
+			_dev_menu.refresh_assets()
+		if _import_menu != null:
+			_import_menu.refresh_list()
+		return
 	if _import_menu != null:
 		_import_menu.import_paths(files)
 	else:
@@ -530,6 +558,8 @@ func toggle_panel(key: String) -> void:
 		(_panels[k] as Control).visible = is_open
 		if _bar_buttons.has(ks):
 			(_bar_buttons[ks] as Button).set_pressed_no_signal(is_open)
+	if _active_key == "BUILD" and _build_studio != null:
+		_build_studio.refresh_all()
 	_update_mouse_mode()
 
 func close_all() -> void:
@@ -578,6 +608,10 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 
 	match ke.keycode:
+		KEY_B:
+			if not _is_typing_in_ui():
+				toggle_panel("BUILD")
+				get_viewport().set_input_as_handled()
 		KEY_F1:
 			toggle_panel("F1")
 		KEY_F2:

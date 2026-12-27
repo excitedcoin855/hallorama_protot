@@ -220,8 +220,10 @@ func _build_dialogs() -> void:
 	_file_dialog.access = FileDialog.ACCESS_FILESYSTEM
 	_file_dialog.file_mode = FileDialog.FILE_MODE_OPEN_FILES
 	_file_dialog.filters = PackedStringArray([
+		"*.glb,*.gltf,*.png,*.jpg,*.jpeg,*.webp,*.svg,*.hdr,*.exr,*.ogg,*.wav,*.mp3,*.json,*.anim,*.tres,*.res ; All Supported Files",
 		"*.glb,*.gltf ; 3D Models",
 		"*.png,*.jpg,*.jpeg,*.webp,*.svg ; Textures & UI",
+		"*.hdr,*.exr ; Skyboxes & Lighting (HDRI)",
 		"*.ogg,*.wav,*.mp3 ; Audio",
 		"*.json ; Regions / Cutscenes / Prefabs",
 		"*.anim,*.tres,*.res ; Animations",
