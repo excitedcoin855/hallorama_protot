@@ -57,9 +57,13 @@ Register in `project.godot` under `[autoload]`:
 - `signal bridge_ws_toggled(enabled: bool, port: int)`
 - `signal region_changed(region_id: String)`
 - `signal groundbreak_requested(pos: Array, radius: float, force: float)`
+- `signal story_advance_requested(target_node_id: String)`
+- `signal coop_host_requested(port: int)`
+- `signal coop_join_requested(host: String, port: int)`
+- `signal coop_stop_requested()`
 
 ### `CommandBus.execute(cmd: Dictionary) -> bool` Valid Verbs
-`spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `add_trigger`, `toggle_trigger`, `remove_trigger`, `add_story_node`, `link_story_nodes`, `play_cutscene`, `save_snapshot`, `load_snapshot`, `teleport_entity`, `set_camera_mode`, `set_photo_mode`, `set_bridge_ws`, `load_region`, `trigger_groundbreak`, `undo`.
+`spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `add_trigger`, `toggle_trigger`, `remove_trigger`, `add_story_node`, `link_story_nodes`, `play_cutscene`, `save_snapshot`, `load_snapshot`, `teleport_entity`, `set_camera_mode`, `set_photo_mode`, `set_bridge_ws`, `load_region`, `trigger_groundbreak`, `advance_story`, `host_coop`, `join_coop`, `stop_coop`, `undo`.
 - Deduplicate non-empty `cmd_id` values via a bounded ring buffer (`MAX_SEEN_IDS = 512`).
 - Record every executed command in a bounded history log (`MAX_HISTORY = 256`) and maintain undo entries for `spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `teleport_entity`, `set_camera_mode`, and `set_photo_mode`.
 - Log unknown verbs via `push_warning()` and return `false` without crashing.
@@ -73,16 +77,16 @@ Valid `event_name` values: `"on_enter"`, `"on_hit"`, `"on_kill"`, `"on_anim_fram
 2. Run `AssetScanner` over `assets/models/`, `assets/animations/`, `assets/audio/`, `assets/textures/`.
 3. Hydrate `state/graphics.json` and `state/feel.json`; emit baseline presets.
 4. Hydrate `state/region.json` (or switchable presets in `state/regions/*.json`); spawn buildings, bases, fluid zones, and NPCs into `StateRegistry`.
-5. Hydrate `state/triggers.json` and `state/story_graph.json`; arm `TriggerEvaluator`.
-6. Start `LLMBridge` polling `bridge/command_in.json` and write initial `bridge/state_out.json` (optional WebSocket server on `127.0.0.1:8765`).
+5. Hydrate `state/triggers.json` and `state/story_graph.json`; arm `TriggerEvaluator` and `StoryRunner`.
+6. Start `LLMBridge` polling `bridge/command_in.json` (optional WebSocket `127.0.0.1:8765`) and `NetSync` (optional ENet LAN Co-op `:24567`).
 
 ## 6. Hotkey Map
-- `F1`: Dev Menu (Spawner, Hostility, Movement Mode, Waypoints, Region Switcher, Snapshots)
+- `F1`: Dev Menu (Spawner, **Grid Snap + `R` 45° Rotate**, Hostility, Movement Mode, Waypoints, Region Switcher, Snapshots)
 - `F2`: Feel & Trigger Menu (Physics Sliders + Trigger Dropdown Table)
-- `F3`: Story Graph & Cinema Menu (`GraphEdit` + Validator + Cutscene Runner + Ghost Paths + Audio Hook)
+- `F3`: Story Graph & Cinema Menu (`GraphEdit` + Validator + **Advance Story** + Cutscene Runner + Ghost Paths + Audio Hook)
 - `F4`: Graphics & Camera Menu (`PS2` / `High` / `Wireframe` + Shader Sliders + 1P/3P + Photo Mode)
 - `F5` / `F9`: Instant Region Snapshot Save / Reset (`state/region.json`)
-- `F6`: Command Console & Bridge Inspector (Live log, Undo, raw JSON dispatch, WebSocket toggle, state export)
+- `F6`: Command Console & Bridge Inspector (Live log, Undo, raw JSON dispatch, WebSocket toggle, **LAN Co-op Host/Join**, state export)
 - `V`: Toggle `first_person` / `third_person` camera
 - `P`: Toggle Photo Mode (`freeze_and_orbit`, mouse wheel zoom)
 - `G`: Trigger Groundbreak radial shockwave

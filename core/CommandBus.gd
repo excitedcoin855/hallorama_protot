@@ -23,6 +23,10 @@ signal photo_mode_changed(enabled: bool)
 signal bridge_ws_toggled(enabled: bool, port: int)
 signal region_changed(region_id: String)
 signal groundbreak_requested(pos: Array, radius: float, force: float)
+signal story_advance_requested(target_node_id: String)
+signal coop_host_requested(port: int)
+signal coop_join_requested(host: String, port: int)
+signal coop_stop_requested()
 
 const VALID_HOSTILITY: Array[String] = ["hostile", "neutral", "friendly", "attracted"]
 const VALID_MOVEMENT_MODES: Array[String] = ["static", "guard_look", "patrol", "follow"]
@@ -94,6 +98,14 @@ func execute(cmd: Dictionary) -> bool:
 			ok = _cmd_load_region(cmd)
 		"trigger_groundbreak":
 			ok = _cmd_trigger_groundbreak(cmd)
+		"advance_story":
+			ok = _cmd_advance_story(cmd)
+		"host_coop":
+			ok = _cmd_host_coop(cmd)
+		"join_coop":
+			ok = _cmd_join_coop(cmd)
+		"stop_coop":
+			ok = _cmd_stop_coop(cmd)
 		"undo":
 			ok = undo_last()
 			return ok
@@ -394,4 +406,26 @@ func _cmd_trigger_groundbreak(cmd: Dictionary) -> bool:
 	var radius: float = clampf(float(cmd.get("radius", 8.0)), 1.0, 40.0)
 	var force: float = clampf(float(cmd.get("force", 20.0)), 1.0, 80.0)
 	groundbreak_requested.emit(pos_arr, radius, force)
+	return true
+
+func _cmd_advance_story(cmd: Dictionary) -> bool:
+	var target_id: String = str(cmd.get("node_id", cmd.get("to", "")))
+	story_advance_requested.emit(target_id)
+	return true
+
+func _cmd_host_coop(cmd: Dictionary) -> bool:
+	var port: int = clampi(int(cmd.get("port", 24567)), 1024, 65535)
+	coop_host_requested.emit(port)
+	return true
+
+func _cmd_join_coop(cmd: Dictionary) -> bool:
+	var host: String = str(cmd.get("host", "127.0.0.1"))
+	var port: int = clampi(int(cmd.get("port", 24567)), 1024, 65535)
+	if host.is_empty():
+		return false
+	coop_join_requested.emit(host, port)
+	return true
+
+func _cmd_stop_coop(_cmd: Dictionary) -> bool:
+	coop_stop_requested.emit()
 	return true

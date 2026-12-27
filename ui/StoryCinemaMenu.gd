@@ -63,6 +63,13 @@ func _build_ui() -> void:
 		_validation_label.text = "Saved state/story_graph.json"
 	)
 	g_bar.add_child(btn_save_g)
+	var btn_adv: Button = Button.new()
+	btn_adv.text = "Advance Story"
+	btn_adv.pressed.connect(func() -> void:
+		CommandBus.execute({"action": "advance_story"})
+		_validation_label.text = "Active node: %s" % StateRegistry.active_story_node
+	)
+	g_bar.add_child(btn_adv)
 	left.add_child(g_bar)
 
 	_graph_edit = GraphEdit.new()

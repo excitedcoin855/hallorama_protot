@@ -11,6 +11,8 @@ var _hostility_opt: OptionButton = null
 var _movement_opt: OptionButton = null
 var _status_label: Label = null
 var _entity_list_opt: OptionButton = null
+var _grid_snap_chk: CheckBox = null
+var _rot_spin: SpinBox = null
 var _camera_rig: CameraRig = null
 
 func setup(camera_rig: CameraRig) -> void:
@@ -173,6 +175,24 @@ func _build_ui() -> void:
 	snap_row.add_child(btn_reset)
 	vbox.add_child(snap_row)
 
+	# Placement grid snap + rotation bar
+	var snap_cfg_row: HBoxContainer = HBoxContainer.new()
+	_grid_snap_chk = CheckBox.new()
+	_grid_snap_chk.text = "Grid Snap (1m)"
+	_grid_snap_chk.button_pressed = false
+	snap_cfg_row.add_child(_grid_snap_chk)
+
+	var rot_lbl: Label = Label.new()
+	rot_lbl.text = "Rot (R):"
+	snap_cfg_row.add_child(rot_lbl)
+	_rot_spin = SpinBox.new()
+	_rot_spin.min_value = 0.0
+	_rot_spin.max_value = 315.0
+	_rot_spin.step = 45.0
+	_rot_spin.value = 0.0
+	snap_cfg_row.add_child(_rot_spin)
+	vbox.add_child(snap_cfg_row)
+
 	_status_label = Label.new()
 	_status_label.text = "Ready."
 	vbox.add_child(_status_label)
@@ -180,6 +200,12 @@ func _build_ui() -> void:
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:
 		return
+	if event is InputEventKey:
+		var ke: InputEventKey = event as InputEventKey
+		if ke.pressed and not ke.echo and ke.keycode == KEY_R and _rot_spin != null:
+			_rot_spin.value = fmod(_rot_spin.value + 45.0, 360.0)
+			_status_label.text = "Placement rotation: %.0f°" % _rot_spin.value
+			return
 	if event is InputEventMouseButton:
 		var mb: InputEventMouseButton = event as InputEventMouseButton
 		if mb.pressed and mb.button_index == MOUSE_BUTTON_LEFT:
@@ -200,6 +226,9 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 		return
 
 	var hit_pos: Vector3 = hit.get("position", Vector3.ZERO)
+	if _grid_snap_chk != null and _grid_snap_chk.button_pressed:
+		hit_pos.x = roundf(hit_pos.x)
+		hit_pos.z = roundf(hit_pos.z)
 	var collider: Object = hit.get("collider", null)
 	var hit_id: String = ""
 	if collider is Node:
@@ -218,7 +247,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 				"category": cat,
 				"model": model_name,
 				"pos": StateRegistry.vec3_to_arr(hit_pos),
-				"rot_y": 0.0,
+				"rot_y": _rot_spin.value if _rot_spin != null else 0.0,
 			}
 			if cat == "building":
 				cmd["scale"] = [2.5, 2.5, 2.5]
@@ -229,7 +258,7 @@ func _handle_world_click(screen_pos: Vector2) -> void:
 				cmd["movement_mode"] = "static"
 				cmd["waypoints"] = []
 			if CommandBus.execute(cmd):
-				_status_label.text = "Spawned %s at %s" % [model_name, str(StateRegistry.vec3_to_arr(hit_pos))]
+				_status_label.text = "Spawned %s at %s (%.0f°)" % [model_name, str(StateRegistry.vec3_to_arr(hit_pos)), float(cmd["rot_y"])]
 		EditMode.SELECT:
 			if not hit_id.is_empty():
 				_select_entity(hit_id)

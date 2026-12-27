@@ -3,6 +3,7 @@ extends Node3D
 
 signal playback_updated(current_time: float, duration: float, playing: bool)
 signal cutscene_reloaded(cutscene_id: String)
+signal cutscene_finished(cutscene_id: String)
 
 var playing: bool = false
 var current_time: float = 0.0
@@ -60,7 +61,9 @@ func _process(delta: float) -> void:
 	playback_updated.emit(current_time, duration, playing)
 
 	if current_time >= duration:
+		var finished_id: String = active_cutscene_id
 		stop_cutscene()
+		cutscene_finished.emit(finished_id)
 
 func load_cutscene(file_or_id: String) -> bool:
 	var data: Dictionary = Persistence.load_cutscene(file_or_id)

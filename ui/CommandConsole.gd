@@ -76,6 +76,38 @@ func _build_ui() -> void:
 	btn_row.add_child(btn_ws_off)
 	vbox.add_child(btn_row)
 
+	var coop_row: HBoxContainer = HBoxContainer.new()
+	var host_edit: LineEdit = LineEdit.new()
+	host_edit.text = "127.0.0.1"
+	host_edit.placeholder_text = "Host IP"
+	host_edit.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	coop_row.add_child(host_edit)
+
+	var btn_host: Button = Button.new()
+	btn_host.text = "Host :24567"
+	btn_host.pressed.connect(func() -> void:
+		CommandBus.execute({"action": "host_coop", "port": 24567})
+		_status_label.text = "Requested LAN Co-op host on :24567"
+	)
+	coop_row.add_child(btn_host)
+
+	var btn_join: Button = Button.new()
+	btn_join.text = "Join"
+	btn_join.pressed.connect(func() -> void:
+		CommandBus.execute({"action": "join_coop", "host": host_edit.text.strip_edges(), "port": 24567})
+		_status_label.text = "Joining %s:24567..." % host_edit.text.strip_edges()
+	)
+	coop_row.add_child(btn_join)
+
+	var btn_dc: Button = Button.new()
+	btn_dc.text = "Co-op Off"
+	btn_dc.pressed.connect(func() -> void:
+		CommandBus.execute({"action": "stop_coop"})
+		_status_label.text = "LAN Co-op stopped."
+	)
+	coop_row.add_child(btn_dc)
+	vbox.add_child(coop_row)
+
 	_status_label = Label.new()
 	_status_label.text = "Ready."
 	vbox.add_child(_status_label)

@@ -7,7 +7,9 @@ var _world_manager: WorldManager = null
 var _impact_system: ImpactSystem = null
 var _trigger_eval: TriggerEvaluator = null
 var _cinema_runner: CinemaRunner = null
+var _story_runner: StoryRunner = null
 var _llm_bridge: LLMBridge = null
+var _net_sync: NetSync = null
 var _menu_router: MenuRouter = null
 
 func _ready() -> void:
@@ -84,6 +86,10 @@ func _ready() -> void:
 	# Step 5: Hydrate triggers.json and story_graph.json
 	StateRegistry.triggers = Persistence.load_triggers()
 	StateRegistry.story_graph = Persistence.load_story_graph()
+	_story_runner = StoryRunner.new()
+	_story_runner.name = "StoryRunner"
+	add_child(_story_runner)
+	_story_runner.setup(_cinema_runner)
 
 	# Procedural F1-F6 UI Menus
 	var dev_menu: DevMenu = DevMenu.new()
@@ -106,10 +112,14 @@ func _ready() -> void:
 	add_child(_menu_router)
 	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu)
 
-	# Step 6: Start LLMBridge
+	# Step 6: Start LLMBridge & NetSync (LAN Co-op replication hook)
 	_llm_bridge = LLMBridge.new()
 	_llm_bridge.name = "LLMBridge"
 	add_child(_llm_bridge)
+
+	_net_sync = NetSync.new()
+	_net_sync.name = "NetSync"
+	add_child(_net_sync)
 
 func _ensure_input_map() -> void:
 	_bind_key("move_forward", KEY_W)

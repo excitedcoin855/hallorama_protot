@@ -169,6 +169,26 @@ func _ready() -> void:
 	_assert(killed and kill_npc.defeated, "NPCEntity take_damage triggers defeated/on_kill")
 	kill_npc.queue_free()
 
+	# 9. Phase 4: StoryRunner live cyclic advance + NetSync lifecycle
+	StateRegistry.story_graph = sg.duplicate(true)
+	StateRegistry.active_story_node = "m_01"
+	var sr: StoryRunner = StoryRunner.new()
+	add_child(sr)
+	sr.setup(null)
+	var step1: Dictionary = sr.advance()
+	_assert(str(step1.get("id", "")) == "cs_01" and StateRegistry.active_story_node == "cs_01", "StoryRunner advances m_01 -> cs_01")
+	var step2: Dictionary = sr.advance()
+	_assert(str(step2.get("id", "")) == "m_01" and StateRegistry.active_story_node == "m_01", "StoryRunner loops cyclically cs_01 -> m_01")
+	sr.queue_free()
+
+	var ns: NetSync = NetSync.new()
+	add_child(ns)
+	var hosted: bool = ns.host_session(24599)
+	_assert(hosted and ns.active_mode == "host", "NetSync hosts ENet session on :24599")
+	ns.stop_session()
+	_assert(ns.active_mode == "offline", "NetSync stops ENet session cleanly")
+	ns.queue_free()
+
 	bridge.queue_free()
 
 	# Restore clean files
