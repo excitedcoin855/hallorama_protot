@@ -76,9 +76,14 @@ func setup(
 	bar_row.add_child(btn_play)
 
 	var btn_pal: Button = Button.new()
-	btn_pal.text = "⌘ Ctrl+K"
+	btn_pal.text = "Ctrl+K"
 	btn_pal.pressed.connect(func() -> void: toggle_palette())
 	bar_row.add_child(btn_pal)
+
+	var btn_help: Button = Button.new()
+	btn_help.text = "?"
+	btn_help.pressed.connect(func() -> void: toggle_panel("HELP"))
+	bar_row.add_child(btn_help)
 
 	add_child(_hud_bar)
 
@@ -169,6 +174,15 @@ func setup(
 	if games_menu != null:
 		_register_panel("F10", games_menu)
 		games_menu.close_requested.connect(close_all)
+
+	var help_panel: PanelContainer = PanelContainer.new()
+	help_panel.custom_minimum_size = Vector2(520.0, 0.0)
+	UITheme.style_panel(help_panel, Color(0.55, 0.72, 0.98, 0.95))
+	var h_lbl: Label = Label.new()
+	h_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	h_lbl.text = "QUICK CONTROLS & WORKFLOW\n• Move: WASD  |  Jump: Space  |  Attack: Left Click  |  Parry: Right Click\n• Camera: V (1st/3rd Person)  |  P (Photo Mode + Scroll Zoom)  |  G (Groundbreak)\n• Play Mode: Tab (hides editor UI)  |  Undo: Ctrl+Z  |  Quick Actions: Ctrl+K\n• Menus: F1 Dev/Prefabs · F2 Feel/Triggers · F3 Story/Cinema · F4 Graphics · F6 Console/WS/Co-op · F7 Collab · F8 Import/Game Setup · F10 Multi-Game Hub\n• Drag & drop models/textures/audio/JSON onto the window to auto-sort into the active game's folders.\n• Export a game: ./export.sh linux <slug>  or  ./export.sh windows <slug>"
+	help_panel.add_child(h_lbl)
+	_register_panel("HELP", help_panel)
 
 	var vp: Viewport = get_viewport()
 	if vp != null:
@@ -263,12 +277,17 @@ func _on_palette_submit(raw: String) -> void:
 			toggle_panel("F8")
 		"games", "new game", "hub":
 			toggle_panel("F10")
+		"help", "?":
+			toggle_panel("HELP")
+		"dialogue", "talk":
+			CommandBus.execute({"action": "play_dialogue", "dialogue_id": "dlg_guard_intro.json"})
 		_:
 			show_toast("Unknown quick action: '%s'" % q, 2.5)
 
 func refresh_after_game_switch(display_title: String) -> void:
 	if _dev_menu != null:
 		_dev_menu.refresh_assets()
+		_dev_menu.refresh_regions()
 		_dev_menu.refresh_entities()
 	if _feel_menu != null:
 		_feel_menu.rebuild_trigger_table()

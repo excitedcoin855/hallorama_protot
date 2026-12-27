@@ -30,6 +30,7 @@ signal coop_stop_requested()
 signal workspace_save_requested(ws_name: String, author: String, note: String)
 signal workspace_load_requested(ws_name: String)
 signal workspace_merge_requested(ws_name: String, strategy: String)
+signal dialogue_requested(dialogue_id: String)
 
 const VALID_HOSTILITY: Array[String] = ["hostile", "neutral", "friendly", "attracted"]
 const VALID_MOVEMENT_MODES: Array[String] = ["static", "guard_look", "patrol", "follow"]
@@ -115,6 +116,8 @@ func execute(cmd: Dictionary) -> bool:
 			ok = _cmd_load_workspace(cmd)
 		"merge_workspace":
 			ok = _cmd_merge_workspace(cmd)
+		"play_dialogue":
+			ok = _cmd_play_dialogue(cmd)
 		"undo":
 			ok = undo_last()
 			return ok
@@ -463,4 +466,11 @@ func _cmd_merge_workspace(cmd: Dictionary) -> bool:
 	if strategy != "abort_on_conflict" and strategy != "theirs" and strategy != "ours" and strategy != "keep_both":
 		strategy = "abort_on_conflict"
 	workspace_merge_requested.emit(ws_name, strategy)
+	return true
+
+func _cmd_play_dialogue(cmd: Dictionary) -> bool:
+	var did: String = str(cmd.get("dialogue_id", cmd.get("id", "")))
+	if did.strip_edges().is_empty():
+		return false
+	dialogue_requested.emit(did)
 	return true

@@ -24,10 +24,10 @@ godot --path .      # or: prime-run godot --path . (hybrid NVIDIA)
 # Install clickable Linux app menu icon (+ optional Desktop shortcut):
 ./install-desktop.sh --desktop
 
-# Export standalone binaries (with editable state/, bridge/, cutscenes/, assets/ alongside):
-./export.sh linux      # -> dist/linux/hallorama_protot.x86_64
-./export.sh windows    # -> dist/windows/hallorama_protot.exe
-./export.sh all
+# Export standalone binaries (root project OR an individual game from games/<slug>/):
+./export.sh linux [game_slug]      # -> dist/<name>-linux/<name>.x86_64
+./export.sh windows [game_slug]    # -> dist/<name>-windows/<name>.exe
+./export.sh all [game_slug]
 ```
 *(No local export templates? Run the **"Build Executables (.exe & Linux)"** workflow from the GitHub Actions tab to download ready-made Windows `.exe` and Linux `.x86_64` zips.)*
 

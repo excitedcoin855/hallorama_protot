@@ -64,9 +64,10 @@ Register in `project.godot` under `[autoload]`:
 - `signal workspace_save_requested(ws_name: String, author: String, note: String)`
 - `signal workspace_load_requested(ws_name: String)`
 - `signal workspace_merge_requested(ws_name: String, strategy: String)`
+- `signal dialogue_requested(dialogue_id: String)`
 
 ### `CommandBus.execute(cmd: Dictionary) -> bool` Valid Verbs
-`spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `add_trigger`, `toggle_trigger`, `remove_trigger`, `add_story_node`, `link_story_nodes`, `play_cutscene`, `save_snapshot`, `load_snapshot`, `teleport_entity`, `set_camera_mode`, `set_photo_mode`, `set_bridge_ws`, `load_region`, `trigger_groundbreak`, `advance_story`, `host_coop`, `join_coop`, `stop_coop`, `save_workspace`, `load_workspace`, `merge_workspace`, `undo`.
+`spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `add_trigger`, `toggle_trigger`, `remove_trigger`, `add_story_node`, `link_story_nodes`, `play_cutscene`, `play_dialogue`, `save_snapshot`, `load_snapshot`, `teleport_entity`, `set_camera_mode`, `set_photo_mode`, `set_bridge_ws`, `load_region`, `trigger_groundbreak`, `advance_story`, `host_coop`, `join_coop`, `stop_coop`, `save_workspace`, `load_workspace`, `merge_workspace`, `undo`.
 - Deduplicate non-empty `cmd_id` values via a bounded ring buffer (`MAX_SEEN_IDS = 512`).
 - Record every executed command in a bounded history log (`MAX_HISTORY = 256`) and maintain undo entries for `spawn_entity`, `delete_entity`, `set_hostility`, `set_movement_mode`, `set_waypoints`, `set_feel`, `set_graphics`, `teleport_entity`, `set_camera_mode`, and `set_photo_mode`.
 - Log unknown verbs via `push_warning()` and return `false` without crashing.

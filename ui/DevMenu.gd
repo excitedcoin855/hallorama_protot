@@ -15,6 +15,7 @@ var _grid_snap_chk: CheckBox = null
 var _rot_spin: SpinBox = null
 var _search_edit: LineEdit = null
 var _prefab_edit: LineEdit = null
+var _region_opt: OptionButton = null
 var _camera_rig: CameraRig = null
 
 func setup(camera_rig: CameraRig) -> void:
@@ -179,16 +180,15 @@ func _build_ui() -> void:
 	var reg_lbl: Label = Label.new()
 	reg_lbl.text = "Region:"
 	reg_row.add_child(reg_lbl)
-	var reg_opt: OptionButton = OptionButton.new()
-	reg_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	for rid: String in Persistence.list_regions():
-		reg_opt.add_item(rid)
-	reg_row.add_child(reg_opt)
+	_region_opt = OptionButton.new()
+	_region_opt.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	reg_row.add_child(_region_opt)
+	refresh_regions()
 	var btn_load_reg: Button = Button.new()
 	btn_load_reg.text = "Load"
 	btn_load_reg.pressed.connect(func() -> void:
-		if reg_opt.item_count > 0:
-			var chosen: String = reg_opt.get_item_text(reg_opt.selected)
+		if _region_opt.item_count > 0:
+			var chosen: String = _region_opt.get_item_text(_region_opt.selected)
 			CommandBus.execute({"action": "load_region", "region_id": chosen})
 			_status_label.text = "Loaded region: %s" % chosen
 			refresh_entities()
@@ -308,6 +308,13 @@ func refresh_assets() -> void:
 		var label: String = "prefab:" + pf
 		if filter_txt.is_empty() or label.to_lower().contains(filter_txt):
 			_asset_opt.add_item(label)
+
+func refresh_regions() -> void:
+	if _region_opt == null:
+		return
+	_region_opt.clear()
+	for rid: String in Persistence.list_regions():
+		_region_opt.add_item(rid)
 
 func _unhandled_input(event: InputEvent) -> void:
 	if not visible:

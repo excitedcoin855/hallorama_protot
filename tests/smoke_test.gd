@@ -309,6 +309,21 @@ func _ready() -> void:
 	if FileAccess.file_exists(ag_abs):
 		DirAccess.remove_absolute(ag_abs)
 
+	# 14. DialogueStore + DialogueOverlay branching choice + CommandBus dispatch
+	var dlgs: Array[String] = DialogueStore.list_dialogues()
+	_assert(dlgs.has("dlg_guard_intro.json"), "DialogueStore discovers starter dialogue JSON")
+	var dlg_ui: DialogueOverlay = DialogueOverlay.new()
+	add_child(dlg_ui)
+	dlg_ui.setup(null)
+	var started: bool = dlg_ui.start_dialogue("dlg_guard_intro.json")
+	_assert(started and dlg_ui.visible, "DialogueOverlay opens starter branching dialogue")
+	CommandBus.execute({"action": "spawn_entity", "id": "guard_01", "category": "character", "hostility": "neutral", "pos": [5.0, 0.0, -3.0]})
+	dlg_ui.choose(0) # Friendly choice -> sets guard_01 friendly & jumps to line_friendly
+	_assert(str(StateRegistry.get_entity("guard_01").get("hostility", "")) == "friendly" and dlg_ui.visible, "DialogueOverlay choice executes CommandBus action and advances")
+	dlg_ui.choose(0) # Close choice
+	_assert(not dlg_ui.visible, "DialogueOverlay closes cleanly on empty next")
+	dlg_ui.queue_free()
+
 	bridge.queue_free()
 
 	# Restore clean files

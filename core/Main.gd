@@ -136,6 +136,10 @@ func _ready() -> void:
 	_menu_router.name = "MenuRouter"
 	add_child(_menu_router)
 	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu, import_menu, games_menu)
+	var dlg_overlay: DialogueOverlay = DialogueOverlay.new()
+	dlg_overlay.name = "DialogueOverlay"
+	_menu_router.add_child(dlg_overlay)
+	dlg_overlay.setup(_player)
 	if bool(game_cfg.get("hide_editor_hud_on_play", false)):
 		_menu_router.set_play_mode(true)
 

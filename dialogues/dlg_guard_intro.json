@@ -1,0 +1,34 @@
+{
+	"dialogue_id": "dlg_guard_intro",
+	"start": "line_1",
+	"nodes": {
+		"line_1": {
+			"speaker": "Guard 01",
+			"text": "Halt, traveler! This sandbox is under active construction. What brings you here?",
+			"choices": [
+				{
+					"text": "Just testing peacefully.",
+					"next": "line_friendly",
+					"command": { "action": "set_hostility", "id": "guard_01", "state": "friendly" }
+				},
+				{
+					"text": "Move aside — testing combat!",
+					"next": "",
+					"command": { "action": "set_hostility", "id": "guard_01", "state": "hostile" }
+				},
+				{
+					"text": "Show me the ambush cutscene.",
+					"next": "",
+					"command": { "action": "play_cutscene", "cutscene_id": "cs_ambush.json" }
+				}
+			]
+		},
+		"line_friendly": {
+			"speaker": "Guard 01",
+			"text": "Carry on! Press F1 to build, F8 to import assets, or F10 to create a brand new game.",
+			"choices": [
+				{ "text": "Thanks! (Close)", "next": "" }
+			]
+		}
+	}
+}

@@ -166,6 +166,13 @@ func _evaluate_at_time(t: float, fire_events: bool) -> void:
 					_audio_player.stream = stream
 					_audio_player.volume_db = float(tr.get("volume_db", 0.0))
 					_audio_player.play()
+		elif t_type == "dialogue" and t >= t_start and fire_events:
+			var dkey: String = "dlg_%d" % i
+			if not _fired_events.has(dkey):
+				_fired_events[dkey] = true
+				var did: String = str(tr.get("file", tr.get("dialogue_id", "")))
+				if not did.is_empty():
+					CommandBus.execute({"action": "play_dialogue", "dialogue_id": did})
 
 	if not cam_applied and _camera_rig != null and playing:
 		_camera_rig.set_cinema_override(false)

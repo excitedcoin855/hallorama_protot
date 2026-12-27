@@ -19,7 +19,7 @@ jobs:
         run: |
           shopt -s nullglob
           COUNT=0
-          for f in state/*.json state/regions/*.json state/workspaces/*.json bridge/*.json cutscenes/*.json; do
+          for f in state/*.json state/regions/*.json state/workspaces/*.json bridge/*.json cutscenes/*.json dialogues/*.json; do
             jq empty "$f"
             echo "OK: $f"
             COUNT=$((COUNT + 1))
