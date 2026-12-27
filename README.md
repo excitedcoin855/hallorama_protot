@@ -11,8 +11,13 @@ Requires **Godot 4.x** (tested on **4.8-stable**) and `jq`.
 ```bash
 git clone https://github.com/excitedcoin855/hallorama_protot.git
 cd hallorama_protot
-godot --path .      # or: prime-run godot --path .
+./run.sh            # auto-runs --import on first launch, then opens Godot
+# Or manually:
+godot --headless --path . --import
+godot --path .      # or: prime-run godot --path . (hybrid NVIDIA)
 ```
+
+> **Troubleshooting a blank screen:** On a fresh clone (before `.godot/` exists), running `godot --path .` directly without `--import` fails to find `class_name` scripts. Running `./run.sh` or `godot --headless --path . --import` fixes it. If Vulkan has driver issues, run `./run.sh --rendering-driver opengl3`.
 
 Run the automated headless verification suite (JSON check + import/parse + shader compile + 120-frame scene boot + integration smoke suite):
 
