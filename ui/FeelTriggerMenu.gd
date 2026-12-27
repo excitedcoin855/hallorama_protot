@@ -27,6 +27,27 @@ func _build_ui() -> void:
 	title.text = "F2 — Feel Tuning & Trigger Rules"
 	vbox.add_child(title)
 
+	var preset_row: HBoxContainer = HBoxContainer.new()
+	var presets: Dictionary = {
+		"Snappy": {"hitstop_ms": 35.0, "knockback": 15.0, "turn_inertia": 16.0, "fluid_drag": 1.1},
+		"Heavy": {"hitstop_ms": 95.0, "knockback": 28.0, "turn_inertia": 5.0, "fluid_drag": 2.0},
+		"Retro": {"hitstop_ms": 50.0, "knockback": 14.0, "turn_inertia": 12.0, "fluid_drag": 1.4},
+		"Action": {"hitstop_ms": 60.0, "knockback": 32.0, "turn_inertia": 13.0, "fluid_drag": 0.9},
+	}
+	for p_name_v: Variant in presets.keys():
+		var p_name: String = str(p_name_v)
+		var btn_p: Button = Button.new()
+		btn_p.text = p_name
+		btn_p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		btn_p.pressed.connect(func() -> void:
+			var cmd: Dictionary = (presets[p_name] as Dictionary).duplicate(true)
+			cmd["action"] = "set_feel"
+			CommandBus.execute(cmd)
+			Persistence.save_feel()
+		)
+		preset_row.add_child(btn_p)
+	vbox.add_child(preset_row)
+
 	_add_feel_slider(vbox, "hitstop_ms", "Hitstop (ms)", 0.0, 150.0, 1.0)
 	_add_feel_slider(vbox, "knockback", "Knockback", 0.0, 40.0, 0.5)
 	_add_feel_slider(vbox, "ragdoll_blend", "Ragdoll Blend", 0.0, 1.0, 0.05)

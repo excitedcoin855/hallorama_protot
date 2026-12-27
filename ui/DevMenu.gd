@@ -139,9 +139,37 @@ func _build_ui() -> void:
 	actions_row.add_child(btn_clear_wp)
 
 	var btn_delete_sel: Button = Button.new()
-	btn_delete_sel.text = "Delete Selected"
+	btn_delete_sel.text = "Delete"
 	btn_delete_sel.pressed.connect(_on_delete_selected)
 	actions_row.add_child(btn_delete_sel)
+
+	var btn_dup_sel: Button = Button.new()
+	btn_dup_sel.text = "Duplicate"
+	btn_dup_sel.pressed.connect(func() -> void:
+		var eid: String = StateRegistry.selected_entity_id
+		if eid.is_empty() or not StateRegistry.has_entity(eid):
+			return
+		var copy: Dictionary = StateRegistry.get_entity(eid)
+		copy.erase("id")
+		copy["action"] = "spawn_entity"
+		var p: Vector3 = StateRegistry.arr_to_vec3(copy.get("pos", [0.0, 0.0, 0.0])) + Vector3(2.0, 0.0, 0.0)
+		copy["pos"] = StateRegistry.vec3_to_arr(p)
+		if CommandBus.execute(copy):
+			_status_label.text = "Duplicated %s" % eid
+	)
+	actions_row.add_child(btn_dup_sel)
+
+	var btn_bring: Button = Button.new()
+	btn_bring.text = "Bring Here"
+	btn_bring.pressed.connect(func() -> void:
+		var eid: String = StateRegistry.selected_entity_id
+		if eid.is_empty() or not StateRegistry.has_entity(eid):
+			return
+		var target_p: Vector3 = StateRegistry.arr_to_vec3(StateRegistry.player_telemetry.get("pos", [0.0, 0.0, 6.0])) + Vector3(0.0, 0.0, -3.5)
+		CommandBus.execute({"action": "teleport_entity", "id": eid, "pos": StateRegistry.vec3_to_arr(target_p)})
+		_status_label.text = "Brought %s in front of player." % eid
+	)
+	actions_row.add_child(btn_bring)
 	vbox.add_child(actions_row)
 
 	vbox.add_child(HSeparator.new())

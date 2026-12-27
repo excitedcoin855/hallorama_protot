@@ -15,8 +15,13 @@ var _menu_router: MenuRouter = null
 func _ready() -> void:
 	_ensure_input_map()
 
-	# Step 0: Ensure functional folder structure exists (with drop-in README notes)
-	ProjectLayout.ensure_structure(true)
+	# Step 0: Restore active individual game (if selected) & ensure folder structure
+	var saved_slug: String = GameManager.get_active_game()
+	if not saved_slug.is_empty() and DirAccess.dir_exists_absolute(GameManager.get_game_dir_abs(saved_slug)):
+		Persistence.active_game_slug = saved_slug
+	else:
+		Persistence.active_game_slug = ""
+		ProjectLayout.ensure_structure(true)
 	var game_cfg: Dictionary = ProjectLayout.load_game_config()
 	if DisplayServer.get_name() != "headless":
 		DisplayServer.window_set_title(str(game_cfg.get("game_title", "Hallorama Protot")))
@@ -88,6 +93,9 @@ func _ready() -> void:
 		for item: Variant in (ent_list as Array):
 			if item is Dictionary:
 				StateRegistry.set_entity(item as Dictionary)
+	var mood_raw: Variant = region_data.get("mood", {})
+	if mood_raw is Dictionary:
+		_graphics.apply_region_mood(mood_raw as Dictionary)
 	_world_manager.rebuild_from_registry()
 
 	# Step 5: Hydrate triggers.json and story_graph.json
@@ -98,7 +106,7 @@ func _ready() -> void:
 	add_child(_story_runner)
 	_story_runner.setup(_cinema_runner)
 
-	# Procedural F1-F8 UI Menus
+	# Procedural F1-F10 UI Menus
 	var dev_menu: DevMenu = DevMenu.new()
 	dev_menu.setup(_camera_rig)
 
@@ -120,10 +128,14 @@ func _ready() -> void:
 	var import_menu: AssetImportMenu = AssetImportMenu.new()
 	import_menu.setup()
 
+	var games_menu: GameHubMenu = GameHubMenu.new()
+	games_menu.setup()
+	games_menu.game_switched.connect(_on_game_switched)
+
 	_menu_router = MenuRouter.new()
 	_menu_router.name = "MenuRouter"
 	add_child(_menu_router)
-	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu, import_menu)
+	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu, import_menu, games_menu)
 	if bool(game_cfg.get("hide_editor_hud_on_play", false)):
 		_menu_router.set_play_mode(true)
 
@@ -135,6 +147,34 @@ func _ready() -> void:
 	_net_sync = NetSync.new()
 	_net_sync.name = "NetSync"
 	add_child(_net_sync)
+
+func _on_game_switched(_slug: String, display_title: String) -> void:
+	var cfg: Dictionary = ProjectLayout.load_game_config()
+	if DisplayServer.get_name() != "headless":
+		DisplayServer.window_set_title(str(cfg.get("game_title", display_title)))
+	StateRegistry.graphics = Persistence.load_graphics().duplicate(true)
+	StateRegistry.feel = Persistence.load_feel().duplicate(true)
+	StateRegistry.triggers = Persistence.load_triggers()
+	StateRegistry.story_graph = Persistence.load_story_graph()
+	StateRegistry.active_story_node = str(cfg.get("start_story_node", "m_01"))
+	if _graphics != null:
+		_graphics.apply_preset(str(StateRegistry.graphics.get("preset", "high")))
+	CommandBus.feel_updated.emit(StateRegistry.feel.duplicate(true))
+	var region_data: Dictionary = Persistence.load_region_snapshot(Persistence.REGION_PATH)
+	StateRegistry.region_id = str(region_data.get("region_id", "sandbox_01"))
+	StateRegistry.entities.clear()
+	for item: Variant in (region_data.get("entities", []) as Array):
+		if item is Dictionary:
+			StateRegistry.set_entity(item as Dictionary)
+	var mood_raw: Variant = region_data.get("mood", {})
+	if _graphics != null and mood_raw is Dictionary:
+		_graphics.apply_region_mood(mood_raw as Dictionary)
+	if _trigger_eval != null:
+		_trigger_eval.reset_once_flags()
+	if _world_manager != null:
+		_world_manager.rebuild_from_registry()
+	if _menu_router != null:
+		_menu_router.refresh_after_game_switch(display_title)
 
 func _ensure_input_map() -> void:
 	_bind_key("move_forward", KEY_W)

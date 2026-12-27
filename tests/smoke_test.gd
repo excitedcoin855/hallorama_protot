@@ -292,6 +292,23 @@ func _ready() -> void:
 	_assert(ProjectLayout.save_game_config(cfg_test) and str(ProjectLayout.load_game_config().get("game_title", "")) == "My Test Game", "ProjectLayout game_config.json round-trip works")
 	ProjectLayout.save_game_config(orig_gcfg)
 
+	# 13. GameManager: isolated per-game folder structure tailored to needs
+	var prev_slug: String = Persistence.active_game_slug
+	var g_res: Dictionary = GameManager.create_game("_Smoke Quest", "castle_rpg", {"dialogues": false, "cutscenes": true, "audio": true})
+	_assert(bool(g_res.get("ok", false)), "GameManager creates isolated game under games/")
+	var g_slug: String = str(g_res.get("slug", ""))
+	var g_dir: String = GameManager.get_game_dir_abs(g_slug)
+	_assert(DirAccess.dir_exists_absolute(g_dir.path_join("cutscenes")) and not DirAccess.dir_exists_absolute(g_dir.path_join("dialogues")), "GameManager tailors folders to selected game needs")
+	GameManager.set_active_game(g_slug)
+	_assert(Persistence.resolve_path("res://state/region.json").contains("/games/" + g_slug + "/"), "Persistence routes paths inside active game folder")
+	var dup_g: Dictionary = GameManager.duplicate_game(g_slug, "_smoke_quest_dup")
+	_assert(bool(dup_g.get("ok", false)), "GameManager duplicates isolated game cleanly")
+	_assert(GameManager.delete_game(str(dup_g.get("slug", ""))) and GameManager.delete_game(g_slug), "GameManager deletes games cleanly")
+	Persistence.active_game_slug = prev_slug
+	var ag_abs: String = Persistence.resolve_root_path(GameManager.ACTIVE_GAME_PATH)
+	if FileAccess.file_exists(ag_abs):
+		DirAccess.remove_absolute(ag_abs)
+
 	bridge.queue_free()
 
 	# Restore clean files

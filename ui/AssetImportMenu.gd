@@ -43,6 +43,11 @@ func _build_ui() -> void:
 	header.add_child(btn_play)
 	vbox.add_child(header)
 
+	var scope_lbl: Label = Label.new()
+	scope_lbl.name = "GameScopeLabel"
+	scope_lbl.text = "Target Game Folder: %s" % (("games/" + Persistence.active_game_slug + "/") if not Persistence.active_game_slug.is_empty() else "Root Default Project")
+	vbox.add_child(scope_lbl)
+
 	var tabs: TabContainer = TabContainer.new()
 	tabs.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -264,6 +269,9 @@ func import_paths(paths: PackedStringArray) -> void:
 	refresh_list()
 
 func refresh_list() -> void:
+	var scope_lbl: Label = get_node_or_null("VBoxContainer/GameScopeLabel") as Label
+	if scope_lbl != null:
+		scope_lbl.text = "Target Game Folder: %s" % (("games/" + Persistence.active_game_slug + "/") if not Persistence.active_game_slug.is_empty() else "Root Default Project")
 	if _file_list == null or _cat_filter_opt == null:
 		return
 	_file_list.clear()

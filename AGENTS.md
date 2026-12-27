@@ -85,14 +85,16 @@ Valid `event_name` values: `"on_enter"`, `"on_hit"`, `"on_kill"`, `"on_anim_fram
 6. Start `LLMBridge` polling `bridge/command_in.json` (optional WebSocket `127.0.0.1:8765`) and `NetSync` (optional ENet LAN Co-op `:24567`).
 
 ## 6. Hotkey Map
-- `F1`: Dev Menu (Spawner, **Filter Search**, **Prefabs**, **Grid Snap + `R` 45° Rotate**, Hostility, Movement Mode, Waypoints, Region Switcher, Snapshots)
-- `F2`: Feel & Trigger Menu (Physics Sliders + Trigger Dropdown Table)
+- `F1`: Dev Menu (Spawner, **Filter Search**, **Prefabs**, **Duplicate / Bring Here**, **Grid Snap + `R` 45° Rotate**, Hostility, Movement Mode, Waypoints, Region Switcher, Snapshots)
+- `F2`: Feel & Trigger Menu (**1-Click Presets**, Physics Sliders + Trigger Dropdown Table)
 - `F3`: Story Graph & Cinema Menu (`GraphEdit` + Validator + **Advance Story** + Cutscene Runner + Ghost Paths + Audio Hook)
-- `F4`: Graphics & Camera Menu (`PS2` / `High` / `Wireframe` + Shader Sliders + 1P/3P + Photo Mode)
+- `F4`: Graphics & Camera Menu (`PS2` / `High` / `Wireframe` + Shader Sliders + 1P/3P + Photo Mode + **Fullscreen / FPS**)
 - `F5` / `F9`: Instant Region Snapshot Save / Reset (`state/region.json`)
 - `F6`: Command Console & Bridge Inspector (Live log, Undo, raw JSON dispatch, WebSocket toggle, **LAN Co-op Host/Join**, state export)
 - `F7`: **Collab & Workspaces Menu** (Save/load/diff/3-way merge JSON layers into `main`, Export AI Brief)
 - `F8`: **Files, Folder Importer & Game Setup** (`FileDialog` file/folder auto-routing import, **drag-and-drop**, folder browser, spawn preview, `state/game_config.json`)
+- `F10`: **Multi-Game Hub** (Create/switch/duplicate/delete isolated games under `games/<slug>/` with templates and tailored folder needs)
+- `Ctrl+K`: **Quick Action Palette** (type `ps2`, `high`, `wire`, `1p`, `3p`, `photo`, `save`, `reset`, `slam`, `play`, `fps`, `games`, `import`, etc.)
 - `Tab`: Toggle clean **Play Mode** (hides editor HUD to test/record like a finished game)
 - `V`: Toggle `first_person` / `third_person` camera
 - `P`: Toggle Photo Mode (`freeze_and_orbit`, mouse wheel zoom)

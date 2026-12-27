@@ -98,6 +98,28 @@ func _build_ui() -> void:
 	cam_row.add_child(btn_photo)
 	vbox.add_child(cam_row)
 
+	var disp_row: HBoxContainer = HBoxContainer.new()
+	var btn_fs: Button = Button.new()
+	btn_fs.text = "Toggle Fullscreen"
+	btn_fs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	btn_fs.pressed.connect(func() -> void:
+		if DisplayServer.get_name() == "headless":
+			return
+		var mode: int = DisplayServer.window_get_mode()
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_WINDOWED if mode == DisplayServer.WINDOW_MODE_FULLSCREEN else DisplayServer.WINDOW_MODE_FULLSCREEN)
+	)
+	disp_row.add_child(btn_fs)
+
+	var btn_fps: Button = Button.new()
+	btn_fps.text = "Toggle FPS"
+	btn_fps.pressed.connect(func() -> void:
+		var mr: Node = get_parent()
+		if mr != null and mr.has_method("toggle_fps"):
+			mr.call("toggle_fps")
+	)
+	disp_row.add_child(btn_fps)
+	vbox.add_child(disp_row)
+
 	_status_label = Label.new()
 	vbox.add_child(_status_label)
 

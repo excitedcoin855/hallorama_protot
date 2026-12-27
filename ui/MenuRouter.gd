@@ -2,19 +2,26 @@ class_name MenuRouter
 extends CanvasLayer
 
 var _panels: Dictionary = {}
+var _bar_buttons: Dictionary = {}
 var _active_key: String = ""
 var _play_mode: bool = false
+var _show_fps: bool = true
 var _hud_bar: PanelContainer = null
 var _status_panel: PanelContainer = null
 var _toast_panel: PanelContainer = null
 var _toast_label: Label = null
 var _toast_timer: float = 0.0
-var _hud_label: Label = null
 var _status_hud: Label = null
 var _crosshair: ColorRect = null
+var _palette_panel: PanelContainer = null
+var _palette_input: LineEdit = null
 var _hud_timer: float = 0.0
 var _dev_menu: DevMenu = null
+var _feel_menu: FeelTriggerMenu = null
+var _story_menu: StoryCinemaMenu = null
+var _collab_menu: CollabMenu = null
 var _import_menu: AssetImportMenu = null
+var _games_menu: GameHubMenu = null
 
 func setup(
 	dev_menu: DevMenu,
@@ -23,19 +30,56 @@ func setup(
 	gfx_menu: GraphicsMenu,
 	console_menu: CommandConsole,
 	collab_menu: CollabMenu = null,
-	import_menu: AssetImportMenu = null
+	import_menu: AssetImportMenu = null,
+	games_menu: GameHubMenu = null
 ) -> void:
 	layer = 10
 	_dev_menu = dev_menu
+	_feel_menu = feel_menu
+	_story_menu = story_menu
+	_collab_menu = collab_menu
 	_import_menu = import_menu
+	_games_menu = games_menu
 
+	# Clickable top menu bar (no need to memorize F-keys)
 	_hud_bar = PanelContainer.new()
 	_hud_bar.mouse_filter = Control.MOUSE_FILTER_STOP
-	_hud_bar.position = Vector2(12.0, 12.0)
+	_hud_bar.position = Vector2(12.0, 10.0)
 	UITheme.style_pill(_hud_bar)
-	_hud_label = Label.new()
-	_hud_label.text = "[F1] Dev  [F2] Feel  [F3] Story  [F4] Gfx/Cam  [F5/F9] Save/Reset  [F6] Console  [F7] Collab  [F8] Import/Game  [Tab] Play  [V] 1P/3P  [P] Photo  [G] Slam"
-	_hud_bar.add_child(_hud_label)
+	var bar_row: HBoxContainer = HBoxContainer.new()
+	bar_row.add_theme_constant_override("separation", 4)
+	_hud_bar.add_child(bar_row)
+
+	_add_bar_btn(bar_row, "F1", "F1 Dev")
+	_add_bar_btn(bar_row, "F2", "F2 Feel")
+	_add_bar_btn(bar_row, "F3", "F3 Story")
+	_add_bar_btn(bar_row, "F4", "F4 Gfx")
+	_add_bar_btn(bar_row, "F6", "F6 Console")
+	if collab_menu != null:
+		_add_bar_btn(bar_row, "F7", "F7 Collab")
+	if import_menu != null:
+		_add_bar_btn(bar_row, "F8", "F8 Files")
+	if games_menu != null:
+		_add_bar_btn(bar_row, "F10", "F10 Games")
+
+	var btn_save: Button = Button.new()
+	btn_save.text = "F5 Save"
+	btn_save.pressed.connect(func() -> void:
+		CommandBus.execute({"action": "save_snapshot", "path": Persistence.REGION_PATH})
+		show_toast("Saved region snapshot")
+	)
+	bar_row.add_child(btn_save)
+
+	var btn_play: Button = Button.new()
+	btn_play.text = "Play (Tab)"
+	btn_play.pressed.connect(func() -> void: set_play_mode(true))
+	bar_row.add_child(btn_play)
+
+	var btn_pal: Button = Button.new()
+	btn_pal.text = "⌘ Ctrl+K"
+	btn_pal.pressed.connect(func() -> void: toggle_palette())
+	bar_row.add_child(btn_pal)
+
 	add_child(_hud_bar)
 
 	# Bottom-left live telemetry pill
@@ -45,7 +89,7 @@ func setup(
 	_status_panel.anchor_bottom = 1.0
 	_status_panel.offset_left = 12.0
 	_status_panel.offset_top = -42.0
-	_status_panel.offset_right = 700.0
+	_status_panel.offset_right = 820.0
 	_status_panel.offset_bottom = -12.0
 	UITheme.style_pill(_status_panel)
 	_status_hud = Label.new()
@@ -59,7 +103,7 @@ func setup(
 	_toast_panel.anchor_right = 1.0
 	_toast_panel.anchor_top = 1.0
 	_toast_panel.anchor_bottom = 1.0
-	_toast_panel.offset_left = -430.0
+	_toast_panel.offset_left = -450.0
 	_toast_panel.offset_right = -12.0
 	_toast_panel.offset_top = -54.0
 	_toast_panel.offset_bottom = -12.0
@@ -68,6 +112,29 @@ func setup(
 	_toast_label = Label.new()
 	_toast_panel.add_child(_toast_label)
 	add_child(_toast_panel)
+
+	# Quick Action Palette (Ctrl+K)
+	_palette_panel = PanelContainer.new()
+	_palette_panel.mouse_filter = Control.MOUSE_FILTER_STOP
+	_palette_panel.anchor_left = 0.5
+	_palette_panel.anchor_right = 0.5
+	_palette_panel.offset_left = -220.0
+	_palette_panel.offset_right = 220.0
+	_palette_panel.offset_top = 74.0
+	_palette_panel.offset_bottom = 148.0
+	_palette_panel.visible = false
+	UITheme.style_panel(_palette_panel, Color(0.98, 0.78, 0.28, 0.95))
+	var pal_vbox: VBoxContainer = VBoxContainer.new()
+	var pal_lbl: Label = Label.new()
+	pal_lbl.text = "Quick Action Palette (ps2, high, wire, 1p, 3p, photo, save, reset, slam, play, fps, games, import)"
+	pal_lbl.autowrap_mode = TextServer.AUTOWRAP_WORD
+	pal_vbox.add_child(pal_lbl)
+	_palette_input = LineEdit.new()
+	_palette_input.placeholder_text = "Type a command and press Enter..."
+	_palette_input.text_submitted.connect(_on_palette_submit)
+	pal_vbox.add_child(_palette_input)
+	_palette_panel.add_child(pal_vbox)
+	add_child(_palette_panel)
 
 	# Subtle center crosshair dot when menus are closed
 	_crosshair = ColorRect.new()
@@ -99,6 +166,9 @@ func setup(
 			show_toast(summary)
 		)
 		import_menu.play_mode_requested.connect(func() -> void: set_play_mode(true))
+	if games_menu != null:
+		_register_panel("F10", games_menu)
+		games_menu.close_requested.connect(close_all)
 
 	var vp: Viewport = get_viewport()
 	if vp != null:
@@ -106,6 +176,14 @@ func setup(
 
 	_update_mouse_mode()
 	_refresh_status_hud()
+
+func _add_bar_btn(row: HBoxContainer, key: String, label_txt: String) -> void:
+	var btn: Button = Button.new()
+	btn.text = label_txt
+	btn.toggle_mode = true
+	btn.pressed.connect(func() -> void: toggle_panel(key))
+	row.add_child(btn)
+	_bar_buttons[key] = btn
 
 func _process(delta: float) -> void:
 	_hud_timer += delta
@@ -116,6 +194,92 @@ func _process(delta: float) -> void:
 		_toast_timer -= delta
 		if _toast_timer <= 0.0 and _toast_panel != null:
 			_toast_panel.visible = false
+
+func toggle_fps() -> void:
+	_show_fps = not _show_fps
+	_refresh_status_hud()
+	show_toast("FPS counter: %s" % ("ON" if _show_fps else "OFF"), 1.8)
+
+func toggle_palette() -> void:
+	if _palette_panel == null:
+		return
+	var next_vis: bool = not _palette_panel.visible
+	_palette_panel.visible = next_vis
+	if next_vis and _palette_input != null:
+		_palette_input.text = ""
+		_palette_input.grab_focus()
+		if DisplayServer.get_name() != "headless":
+			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	else:
+		_update_mouse_mode()
+
+func _on_palette_submit(raw: String) -> void:
+	var q: String = raw.strip_edges().to_lower()
+	_palette_panel.visible = false
+	_update_mouse_mode()
+	if q.is_empty():
+		return
+	match q:
+		"ps2":
+			CommandBus.execute({"action": "set_graphics", "preset": "ps2"})
+			show_toast("Graphics: PS2")
+		"high":
+			CommandBus.execute({"action": "set_graphics", "preset": "high"})
+			show_toast("Graphics: HIGH")
+		"wire", "wireframe":
+			CommandBus.execute({"action": "set_graphics", "preset": "wireframe"})
+			show_toast("Graphics: WIREFRAME")
+		"1p", "first", "fps_cam":
+			CommandBus.execute({"action": "set_camera_mode", "mode": "first_person"})
+		"3p", "third":
+			CommandBus.execute({"action": "set_camera_mode", "mode": "third_person"})
+		"photo":
+			CommandBus.execute({"action": "set_photo_mode", "enabled": not StateRegistry.photo_mode})
+		"save":
+			CommandBus.execute({"action": "save_snapshot", "path": Persistence.REGION_PATH})
+			show_toast("Saved region snapshot")
+		"reset":
+			CommandBus.execute({"action": "load_snapshot", "path": Persistence.REGION_PATH})
+			show_toast("Reset world snapshot")
+		"slam", "groundbreak":
+			CommandBus.execute({"action": "trigger_groundbreak", "radius": 9.0, "force": 22.0})
+		"play":
+			set_play_mode(true)
+		"fps":
+			toggle_fps()
+		"dev", "spawn":
+			toggle_panel("F1")
+		"feel", "triggers":
+			toggle_panel("F2")
+		"story", "cinema":
+			toggle_panel("F3")
+		"gfx", "graphics":
+			toggle_panel("F4")
+		"console", "ws", "coop":
+			toggle_panel("F6")
+		"collab", "merge":
+			toggle_panel("F7")
+		"import", "files":
+			toggle_panel("F8")
+		"games", "new game", "hub":
+			toggle_panel("F10")
+		_:
+			show_toast("Unknown quick action: '%s'" % q, 2.5)
+
+func refresh_after_game_switch(display_title: String) -> void:
+	if _dev_menu != null:
+		_dev_menu.refresh_assets()
+		_dev_menu.refresh_entities()
+	if _feel_menu != null:
+		_feel_menu.rebuild_trigger_table()
+	if _collab_menu != null:
+		_collab_menu.refresh_workspaces()
+	if _import_menu != null:
+		_import_menu.refresh_list()
+	if _games_menu != null:
+		_games_menu.refresh_games()
+	show_toast("Switched game -> %s" % display_title, 3.0)
+	_refresh_status_hud()
 
 func show_toast(msg: String, duration: float = 3.2) -> void:
 	if _toast_panel == null or _toast_label == null:
@@ -133,7 +297,7 @@ func set_play_mode(enabled: bool) -> void:
 	if _status_panel != null:
 		_status_panel.visible = not enabled
 	if enabled:
-		show_toast("Play Mode ON — press Tab or F1-F8 for editor menus", 2.4)
+		show_toast("Play Mode ON — press Tab or F1-F10 for editor menus", 2.4)
 
 func _on_files_dropped(files: PackedStringArray) -> void:
 	if _import_menu != null:
@@ -154,7 +318,10 @@ func _refresh_status_hud() -> void:
 	var pt: Dictionary = StateRegistry.player_telemetry
 	var hp_v: float = float(pt.get("hp", 100.0))
 	var max_hp_v: float = float(pt.get("max_hp", 100.0))
-	_status_hud.text = "Region: %s  |  Story: %s  |  HP: %.0f/%.0f  |  State: %s  |  Preset: %s  |  Cam: %s%s  |  Entities: %d" % [
+	var g_tag: String = Persistence.active_game_slug if not Persistence.active_game_slug.is_empty() else "root"
+	var fps_str: String = ("  |  FPS: %d" % Engine.get_frames_per_second()) if _show_fps else ""
+	_status_hud.text = "Game: %s  |  Region: %s  |  Story: %s  |  HP: %.0f/%.0f  |  %s  |  %s  |  %s%s  |  Ents: %d%s" % [
+		g_tag,
 		StateRegistry.region_id,
 		StateRegistry.active_story_node,
 		hp_v,
@@ -164,10 +331,11 @@ func _refresh_status_hud() -> void:
 		"1P" if StateRegistry.camera_mode == "first_person" else "3P",
 		" [PHOTO]" if StateRegistry.photo_mode else "",
 		StateRegistry.entities.size(),
+		fps_str,
 	]
 
 func _register_panel(key: String, panel: Control) -> void:
-	panel.position = Vector2(12.0, 56.0)
+	panel.position = Vector2(12.0, 58.0)
 	panel.visible = false
 	panel.mouse_filter = Control.MOUSE_FILTER_STOP
 	add_child(panel)
@@ -176,28 +344,37 @@ func _register_panel(key: String, panel: Control) -> void:
 func toggle_panel(key: String) -> void:
 	if _play_mode:
 		set_play_mode(false)
+	if _palette_panel != null:
+		_palette_panel.visible = false
 	if _active_key == key:
 		_active_key = ""
 	else:
 		_active_key = key
 
 	for k: Variant in _panels.keys():
-		var p: Control = _panels[k] as Control
-		p.visible = (str(k) == _active_key)
+		var ks: String = str(k)
+		var is_open: bool = (ks == _active_key)
+		(_panels[k] as Control).visible = is_open
+		if _bar_buttons.has(ks):
+			(_bar_buttons[ks] as Button).set_pressed_no_signal(is_open)
 	_update_mouse_mode()
 
 func close_all() -> void:
 	_active_key = ""
+	if _palette_panel != null:
+		_palette_panel.visible = false
 	for k: Variant in _panels.keys():
 		(_panels[k] as Control).visible = false
+		if _bar_buttons.has(str(k)):
+			(_bar_buttons[str(k)] as Button).set_pressed_no_signal(false)
 	_update_mouse_mode()
 
 func _update_mouse_mode() -> void:
 	if _crosshair != null:
-		_crosshair.visible = _active_key.is_empty()
+		_crosshair.visible = _active_key.is_empty() and (_palette_panel == null or not _palette_panel.visible)
 	if DisplayServer.get_name() == "headless":
 		return
-	if _active_key.is_empty():
+	if _active_key.is_empty() and (_palette_panel == null or not _palette_panel.visible):
 		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	else:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -214,6 +391,11 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	var ke: InputEventKey = event as InputEventKey
 	if not ke.pressed or ke.echo:
+		return
+
+	if ke.ctrl_pressed and ke.keycode == KEY_K:
+		toggle_palette()
+		get_viewport().set_input_as_handled()
 		return
 
 	if ke.ctrl_pressed and ke.keycode == KEY_Z and not _is_typing_in_ui():
@@ -242,6 +424,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		KEY_F9:
 			CommandBus.execute({"action": "load_snapshot", "path": Persistence.REGION_PATH})
 			show_toast("Reset world to state/region.json")
+		KEY_F10:
+			toggle_panel("F10")
 		KEY_TAB:
 			if not _is_typing_in_ui():
 				set_play_mode(not _play_mode)

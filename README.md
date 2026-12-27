@@ -49,13 +49,16 @@ Run the automated headless verification suite (JSON check + import/parse + shade
 
 | Key | Panel | Capabilities |
 | :--- | :--- | :--- |
-| `F1` | Dev Menu | Asset spawner (primitives + runtime `.glb`/`.gltf`), **Filter Search**, **Save/Spawn Prefabs**, **Grid Snap (1m) + `R` 45° Rotate**, Select / Waypoint / Delete raycasts, Hostility & Movement Mode inspector, **Region Switcher**, Snapshots |
-| `F2` | Feel & Triggers | Live sliders (`hitstop_ms`, `knockback`, `ragdoll_blend`, `turn_inertia`, `fluid_drag`) + Event Trigger dropdown table (`on_enter`, `on_hit`, `on_kill`, `on_anim_frame`, `on_mission_state`) |
-| `F3` | Story Graph & Cinema | `GraphEdit` node linker (cycles allowed), Dry-Run Validator (orphans, dead links, missing cutscenes/actors, zero-delay loops), **Advance Story** live runner, camera capture, scrubber, 3D ghost paths, `"audio"` track playback, hot-reload |
-| `F4` | Graphics & Camera | Live **`PS2`** (vertex snapping, nearest-neighbor, color banding) / **`HIGH`** / **`WIREFRAME`** shader swapper + 1P/3P & Photo Mode buttons |
+| `F1` | Dev Menu | Asset spawner (primitives + runtime `.glb`/`.gltf`), **Filter Search**, **Save/Spawn Prefabs**, **Duplicate / Bring Here**, **Grid Snap (1m) + `R` 45° Rotate**, Select / Waypoint / Delete raycasts, Hostility & Movement Mode inspector, **Region Switcher**, Snapshots |
+| `F2` | Feel & Triggers | **1-Click Feel Presets** (`Snappy`, `Heavy`, `Retro`, `Action`) + live sliders (`hitstop_ms`, `knockback`, `ragdoll_blend`, `turn_inertia`, `fluid_drag`) + Event Trigger dropdown table |
+| `F3` | Story Graph & Cinema | `GraphEdit` node linker (cycles allowed), Dry-Run Validator, **Advance Story** live runner, camera capture, scrubber, 3D ghost paths, `"audio"` track playback, hot-reload |
+| `F4` | Graphics & Camera | Live **`PS2`** / **`HIGH`** / **`WIREFRAME`** shader swapper + 1P/3P, Photo Mode, **Fullscreen**, and **FPS** toggles |
 | `F6` | Command Console & WS | Live command history, Undo, raw JSON command execution, `StateRegistry` snapshot inspector, optional WebSocket bridge (`ws://127.0.0.1:8765`), and **LAN Co-op (`ENetMultiplayerPeer` `:24567`)** |
 | `F7` | **Collab & Workspaces** | Store separate work layers in `state/workspaces/*.json`, diff vs `main`, 3-way merge (`abort_on_conflict`, `keep_both`, `theirs`, `ours`), and **Export AI Brief** (`bridge/collab_report.json`) |
-| `F8` | **Files, Import & Game Setup** | **Import File(s) / Folder** (`FileDialog`) or **drag-and-drop** onto the window to auto-sort files into their functional folder (`assets/models`, `textures/high|ps2`, `audio/sfx|music|dialogue`, `ui`, `cutscenes`, `regions`, `prefabs`), browse/open folders, spawn models/prefabs, and edit `state/game_config.json` (Title, Start Region, Default Graphics/Camera, Play Mode). Press **`Tab`** for clean Play Mode. |
+| `F8` | **Files, Import & Game Setup** | **Import File(s) / Folder** (`FileDialog`) or **drag-and-drop** onto the window to auto-sort into the **active game's** folders, browse/open folders, spawn models/prefabs, and edit `game_config.json`. Press **`Tab`** for clean Play Mode. |
+| `F10` | **Multi-Game Hub** | Create, switch, duplicate, open, or delete **isolated games** under `games/<game_slug>/` with starter templates (`sandbox`, `castle_rpg`, `cyber_action`, `blank`) and **tailored folder needs** checkboxes. |
+
+> **Easy Navigation:** All menus are clickable buttons right in the top bar — no need to memorize F-keys! Press **`Ctrl+K`** anytime to open the Quick Action Palette and type commands like `ps2`, `photo`, `games`, `import`, `save`, `slam`, `play`, or `fps`.
 
 ## Multi-Person & AI Collaboration (`./collab.sh` + `F7`)
 

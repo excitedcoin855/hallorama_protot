@@ -10,15 +10,43 @@ const CUTSCENES_DIR: String = "res://cutscenes"
 const REGIONS_DIR: String = "res://state/regions"
 const SNAPSHOTS_DIR: String = "res://state/snapshots"
 const STATE_OUT_PATH: String = "res://bridge/state_out.json"
+const SCOPED_PREFIXES: Array[String] = [
+	"res://state/",
+	"res://assets/",
+	"res://cutscenes/",
+	"res://dialogues/",
+	"res://bridge/",
+	"res://exports/",
+]
 
-static func resolve_path(res_path: String) -> String:
+static var active_game_slug: String = ""
+
+static func get_base_dir() -> String:
+	if OS.has_feature("template"):
+		return OS.get_executable_path().get_base_dir()
+	return ProjectSettings.globalize_path("res://").trim_suffix("/")
+
+static func resolve_root_path(res_path: String) -> String:
 	if OS.has_feature("template") and res_path.begins_with("res://"):
-		var rel: String = res_path.trim_prefix("res://")
-		return OS.get_executable_path().get_base_dir().path_join(rel)
+		return get_base_dir().path_join(res_path.trim_prefix("res://"))
 	return ProjectSettings.globalize_path(res_path)
 
+static func resolve_path(res_path: String) -> String:
+	var norm: String = res_path
+	if not active_game_slug.is_empty() and norm.begins_with("res://"):
+		# Keep global active_game pointer and engine icon at project root
+		if norm != "res://state/active_game.json" and norm != "res://assets/icon.svg":
+			for prefix: String in SCOPED_PREFIXES:
+				var bare_prefix: String = prefix.trim_suffix("/")
+				if norm.begins_with(prefix) or norm == bare_prefix:
+					var rel: String = norm.trim_prefix("res://")
+					return get_base_dir().path_join("games").path_join(active_game_slug).path_join(rel)
+	return resolve_root_path(res_path)
+
 static func write_json_atomic(res_path: String, data: Variant) -> bool:
-	var abs_path: String = resolve_path(res_path)
+	return write_json_atomic_abs(resolve_path(res_path), data)
+
+static func write_json_atomic_abs(abs_path: String, data: Variant) -> bool:
 	var parent_dir: String = abs_path.get_base_dir()
 	var mk_err: int = DirAccess.make_dir_recursive_absolute(parent_dir)
 	if mk_err != OK and mk_err != ERR_ALREADY_EXISTS:
@@ -42,7 +70,9 @@ static func write_json_atomic(res_path: String, data: Variant) -> bool:
 	return true
 
 static func read_json_safe(res_path: String, fallback: Variant = null) -> Variant:
-	var abs_path: String = resolve_path(res_path)
+	return read_json_safe_abs(resolve_path(res_path), fallback)
+
+static func read_json_safe_abs(abs_path: String, fallback: Variant = null) -> Variant:
 	if not FileAccess.file_exists(abs_path):
 		return fallback
 	var file: FileAccess = FileAccess.open(abs_path, FileAccess.READ)
@@ -55,7 +85,7 @@ static func read_json_safe(res_path: String, fallback: Variant = null) -> Varian
 	var parser: JSON = JSON.new()
 	var err: int = parser.parse(raw)
 	if err != OK:
-		push_warning("Persistence: invalid JSON in %s (line %d: %s)" % [res_path, parser.get_error_line(), parser.get_error_message()])
+		push_warning("Persistence: invalid JSON in %s (line %d: %s)" % [abs_path, parser.get_error_line(), parser.get_error_message()])
 		return fallback
 	return parser.data
 
