@@ -153,10 +153,14 @@ func _ready() -> void:
 	var build_studio: BuildMoveStudio = BuildMoveStudio.new()
 	build_studio.name = "BuildMoveStudio"
 
+	var anim_menu: AnimationMenu = AnimationMenu.new()
+	anim_menu.name = "AnimationMenu"
+	anim_menu.setup()
+
 	_menu_router = MenuRouter.new()
 	_menu_router.name = "MenuRouter"
 	add_child(_menu_router)
-	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu, import_menu, games_menu, build_studio)
+	_menu_router.setup(dev_menu, feel_menu, story_menu, gfx_menu, console_menu, collab_menu, import_menu, games_menu, build_studio, anim_menu)
 	build_studio.setup(_camera_rig)
 	_cinema_runner.cutscene_started.connect(func(_cid: String) -> void: _menu_router.set_cinema_bars(true))
 	_cinema_runner.cutscene_finished.connect(func(_cid: String) -> void: _menu_router.set_cinema_bars(false))

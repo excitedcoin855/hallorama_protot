@@ -38,6 +38,7 @@ signal missions_updated()
 signal skybox_changed(skybox_file: String)
 signal world_physics_updated(params: Dictionary)
 signal entity_updated(entity_id: String, data: Dictionary)
+signal entity_anim_requested(entity_id: String, clip_name: String, speed: float)
 
 const VALID_HOSTILITY: Array[String] = ["hostile", "neutral", "friendly", "attracted"]
 const VALID_MOVEMENT_MODES: Array[String] = ["static", "guard_look", "patrol", "follow"]
@@ -140,6 +141,8 @@ func execute(cmd: Dictionary) -> bool:
 			ok = _cmd_set_world_physics(cmd)
 		"update_entity":
 			ok = _cmd_update_entity(cmd)
+		"play_entity_anim":
+			ok = _cmd_play_entity_anim(cmd)
 		"undo":
 			ok = undo_last()
 			return ok
@@ -585,4 +588,13 @@ func _cmd_update_entity(cmd: Dictionary) -> bool:
 	inv["action"] = "update_entity"
 	_push_undo(inv)
 	entity_updated.emit(eid, StateRegistry.get_entity(eid))
+	return true
+
+func _cmd_play_entity_anim(cmd: Dictionary) -> bool:
+	var eid: String = str(cmd.get("id", cmd.get("entity_id", "")))
+	var clip: String = str(cmd.get("clip", cmd.get("animation", "")))
+	if eid.is_empty():
+		return false
+	var speed: float = clampf(float(cmd.get("speed", 1.0)), 0.1, 8.0)
+	entity_anim_requested.emit(eid, clip, speed)
 	return true

@@ -1,0 +1,14 @@
+{
+	"clips": [
+		{"id": "idle_procedural", "name": "Idle Breathe", "source": "procedural", "base_motion": "bob", "speed": 1.6, "amplitude": 0.06, "duration": 2.0, "axis": "y", "loop": true},
+		{"id": "patrol_bob", "name": "Patrol March", "source": "procedural", "base_motion": "bob", "speed": 4.2, "amplitude": 0.14, "duration": 1.2, "axis": "y", "loop": true},
+		{"id": "attack_swing", "name": "Attack Swing", "source": "procedural", "base_motion": "swing", "speed": 7.5, "amplitude": 0.45, "duration": 0.65, "axis": "x", "loop": false},
+		{"id": "bounce_happy", "name": "Bounce Happy", "source": "procedural", "base_motion": "bounce", "speed": 5.2, "amplitude": 0.35, "duration": 1.1, "axis": "y", "loop": true},
+		{"id": "spin_360", "name": "Spin 360", "source": "procedural", "base_motion": "spin", "speed": 2.4, "amplitude": 1.0, "duration": 2.5, "axis": "y", "loop": true},
+		{"id": "float_hover", "name": "Float Hover", "source": "procedural", "base_motion": "float", "speed": 1.8, "amplitude": 0.28, "duration": 3.0, "axis": "y", "loop": true},
+		{"id": "shake_alert", "name": "Shake Alert", "source": "procedural", "base_motion": "shake", "speed": 18.0, "amplitude": 0.16, "duration": 0.8, "axis": "x", "loop": false},
+		{"id": "wave_pulse", "name": "Wave Pulse", "source": "procedural", "base_motion": "pulse", "speed": 3.2, "amplitude": 0.18, "duration": 1.8, "axis": "y", "loop": true},
+		{"id": "tilt_salute", "name": "Tilt Salute", "source": "procedural", "base_motion": "tilt", "speed": 3.0, "amplitude": 0.3, "duration": 1.2, "axis": "z", "loop": false},
+		{"id": "victory_jump", "name": "Victory Jump", "source": "procedural", "base_motion": "hop", "speed": 4.8, "amplitude": 0.85, "duration": 0.9, "axis": "y", "loop": false}
+	]
+}

@@ -264,14 +264,31 @@ func _spawn_node(data: Dictionary) -> void:
 		var npc_mat: Material = _graphics.create_swappable_material(npc_tex, npc_tint) if _graphics != null else null
 		add_child(npc)
 		npc.setup(data, _player_ref, npc_mat)
+		var visual_target: Node3D = npc.get_node_or_null("MeshInstance3D") as Node3D
+		if visual_target == null:
+			for ch: Node in npc.get_children():
+				if ch is MeshInstance3D:
+					visual_target = ch as Node3D
+					break
 		if model_name.ends_with(".glb") or model_name.ends_with(".gltf"):
 			var gltf_visual: Node3D = _try_load_gltf_scene(model_name)
 			if gltf_visual != null:
 				npc.set_body_mesh_visible(false)
 				npc.add_child(gltf_visual)
+				visual_target = gltf_visual
 		elif model_name != "primitive_npc_capsule" and AssetScanner.is_primitive_model(model_name):
 			npc.swap_body_mesh(AssetScanner.build_primitive_mesh(model_name, Vector3(0.95, 1.85, 0.95)), npc_mat)
 		_attach_extra_parts(npc, data.get("attachments", []))
+		if visual_target != null:
+			var npc_anim: ProceduralAnimator = ProceduralAnimator.new()
+			npc_anim.name = "ProceduralAnimator"
+			npc.add_child(npc_anim)
+			npc_anim.setup(eid, visual_target)
+			var npc_anim_set: Variant = data.get("animations", {})
+			if npc_anim_set is Dictionary:
+				var idle_c: String = str((npc_anim_set as Dictionary).get("idle", ""))
+				if not idle_c.is_empty() and idle_c != "(none)":
+					npc_anim.play_clip(idle_c, 1.0)
 		_entity_nodes[eid] = npc
 		return
 
@@ -296,10 +313,12 @@ func _spawn_node(data: Dictionary) -> void:
 	if model_name.ends_with(".glb") or model_name.ends_with(".gltf"):
 		loaded_gltf = _try_load_gltf_scene(model_name)
 
+	var obj_visual: Node3D = null
 	var col_mode: String = str(data.get("collision", "trimesh" if loaded_gltf != null else "box"))
 	if loaded_gltf != null:
 		loaded_gltf.scale = scale_v
 		body.add_child(loaded_gltf)
+		obj_visual = loaded_gltf
 		var collider_model_name: String = str(data.get("collider_model", ""))
 		if not collider_model_name.is_empty():
 			var col_scene: Node3D = _try_load_gltf_scene(collider_model_name)
@@ -320,8 +339,19 @@ func _spawn_node(data: Dictionary) -> void:
 			var b_tint: Color = _read_tint(data, Color(0.86, 0.82, 0.76))
 			mesh_inst.material_override = _graphics.create_swappable_material(b_tex, b_tint)
 		body.add_child(mesh_inst)
+		obj_visual = mesh_inst
 
 	_attach_extra_parts(body, data.get("attachments", []))
+	if obj_visual != null:
+		var obj_anim: ProceduralAnimator = ProceduralAnimator.new()
+		obj_anim.name = "ProceduralAnimator"
+		body.add_child(obj_anim)
+		obj_anim.setup(eid, obj_visual)
+		var obj_anim_set: Variant = data.get("animations", {})
+		if obj_anim_set is Dictionary:
+			var o_idle: String = str((obj_anim_set as Dictionary).get("idle", ""))
+			if not o_idle.is_empty() and o_idle != "(none)":
+				obj_anim.play_clip(o_idle, 1.0)
 	add_child(body)
 	_entity_nodes[eid] = body
 

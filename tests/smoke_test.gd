@@ -434,6 +434,27 @@ func _ready() -> void:
 	CommandBus.execute({"action": "delete_entity", "id": spawned_id})
 	bms.queue_free()
 
+	# 20. AnimationStore, ProceduralAnimator, builtin+imported list, play_entity_anim
+	var anim_list: Array[String] = AssetScanner.scan_animations()
+	_assert(anim_list.has("idle_procedural") and anim_list.has("spin_360") and anim_list.has("bounce_happy"), "AssetScanner always exposes built-in animations")
+	var orig_anims_raw: String = _read_raw("res://state/animations.json")
+	var clips: Array[Dictionary] = AnimationStore.load_all()
+	_assert(clips.size() >= 10, "AnimationStore loads 10 starter procedural clips")
+	var up_clip: Dictionary = AnimationStore.upsert_clip({"id": "_smoke_clip", "name": "Smoke Spin", "base_motion": "spin", "speed": 4.0, "amplitude": 1.0, "axis": "y", "loop": true})
+	_assert(bool(up_clip.get("ok", false)) and AnimationStore.get_clip("_smoke_clip").get("base_motion", "") == "spin", "AnimationStore custom clip save/load works")
+	var pa_target: Node3D = Node3D.new()
+	var pa: ProceduralAnimator = ProceduralAnimator.new()
+	add_child(pa_target)
+	pa_target.add_child(pa)
+	pa.setup("_smoke_anim_ent", pa_target)
+	_assert(CommandBus.execute({"action": "play_entity_anim", "id": "_smoke_anim_ent", "clip": "_smoke_clip", "speed": 1.5}), "CommandBus play_entity_anim dispatches cleanly")
+	_assert(pa.is_playing and pa.active_clip_id == "_smoke_clip", "ProceduralAnimator plays custom clip live")
+	pa.stop()
+	pa_target.queue_free()
+	_assert(AnimationStore.delete_clip("_smoke_clip"), "AnimationStore deletes custom clip cleanly")
+	if not orig_anims_raw.is_empty():
+		_write_raw("res://state/animations.json", orig_anims_raw)
+
 	bridge.queue_free()
 
 	# Restore clean files

@@ -114,12 +114,27 @@ static func load_skybox_texture(fname: String) -> Texture2D:
 	var res_path: String = "%s/%s" % [LIGHTING_DIR, fname]
 	return _try_load_tex(res_path)
 
+const BUILTIN_ANIMATIONS: Array[String] = [
+	"idle_procedural",
+	"patrol_bob",
+	"attack_swing",
+	"bounce_happy",
+	"spin_360",
+	"float_hover",
+	"shake_alert",
+	"wave_pulse",
+	"tilt_salute",
+	"victory_jump",
+]
+
+static func scan_imported_animations() -> Array[String]:
+	return _list_with_exts(ANIMS_DIR, [".glb", ".gltf", ".anim", ".tres", ".res"])
+
 static func scan_animations() -> Array[String]:
-	var out: Array[String] = _list_with_exts(ANIMS_DIR, [".glb", ".gltf", ".anim", ".tres", ".res"])
-	if out.is_empty():
-		out.append("idle_procedural")
-		out.append("patrol_bob")
-		out.append("attack_swing")
+	var out: Array[String] = scan_imported_animations()
+	for b: String in BUILTIN_ANIMATIONS:
+		if not out.has(b):
+			out.append(b)
 	return out
 
 static func scan_audio() -> Array[String]:

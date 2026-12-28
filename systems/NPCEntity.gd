@@ -204,11 +204,12 @@ func _physics_process(delta: float) -> void:
 		var target_yaw: float = atan2(-move_dir.x, -move_dir.z)
 		rotation.y = lerp_angle(rotation.y, target_yaw, clampf(delta * 8.0, 0.0, 1.0))
 
-	if _clip_timer > 0.0 and _mesh_instance != null:
-		_clip_timer -= delta
-		_mesh_instance.position.y = 0.925 + sin(_clip_timer * 10.0) * 0.08
-	elif _mesh_instance != null:
-		_mesh_instance.position.y = 0.925
+	if not bool(get_meta("external_anim_active", false)):
+		if _clip_timer > 0.0 and _mesh_instance != null:
+			_clip_timer -= delta
+			_mesh_instance.position.y = 0.925 + sin(_clip_timer * 10.0) * 0.08
+		elif _mesh_instance != null:
+			_mesh_instance.position.y = 0.925
 
 	move_and_slide()
 
